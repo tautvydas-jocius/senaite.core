@@ -7,5 +7,13 @@
     <type type_id="SamplingPlan">
       <bound-workflow workflow_id="senaite_deactivable_type_workflow"/>
     </type>
+    <type type_id="CertificateTemplates">
+      <bound-workflow workflow_id="senaite_one_state_workflow"/>
+    </type>
+    <type type_id="CertificateTemplate">
+      <bound-workflow workflow_id="senaite_deactivable_type_workflow"/>
+    </type>
+    <!-- no workflow: permissions acquired from the batch -->
+    <type type_id="BatchCertificate"/>
   </bindings>
 </object>

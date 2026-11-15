@@ -1,0 +1,113 @@
+<html xmlns="http://www.w3.org/1999/xhtml"
+      xmlns:tal="http://xml.zope.org/namespaces/tal"
+      xmlns:metal="http://xml.zope.org/namespaces/metal"
+      xmlns:i18n="http://xml.zope.org/namespaces/i18n"
+      metal:use-macro="context/main_template/macros/master"
+      i18n:domain="senaite.samplingplan">
+<body>
+<metal:content-title fill-slot="content-title">
+  <h1>Certificates</h1>
+</metal:content-title>
+<metal:core fill-slot="content-core">
+<tal:v define="certs view/get_certificates;
+               tpl python:view.cert_template;
+               data view/data;
+               portal_url context/portal_url">
+
+  <!-- Issued certificates -->
+  <table class="table table-sm table-bordered" tal:condition="certs">
+    <tr><th>Certificate</th><th>Template</th><th>Version</th><th>Samples</th>
+        <th>Issued</th><th>By</th><th>Status</th></tr>
+    <tr tal:repeat="c certs"
+        tal:attributes="class python:c.is_superseded() and 'text-muted' or ''">
+      <td><a tal:attributes="href c/pdf_url" tal:content="python:c.getId().upper()">id</a></td>
+      <td tal:content="c/template_title"/>
+      <td tal:content="c/version"/>
+      <td tal:content="python:len(c.sample_uids or [])"/>
+      <td tal:content="c/issued_date"/>
+      <td tal:content="c/issued_by"/>
+      <td tal:content="python:c.is_superseded() and 'Superseded by %s' % c.superseded_by or 'Valid'"/>
+    </tr>
+  </table>
+  <p tal:condition="not:certs" class="text-muted">No certificates issued yet.</p>
+
+  <!-- 1. pick template (GET reload fills the parts) -->
+  <form method="get" class="form-inline mb-3"
+        tal:attributes="action string:${context/absolute_url}/certificates">
+    <label class="mr-2">Template</label>
+    <select name="template" class="form-control mr-2"
+            onchange="this.form.submit()">
+      <option value="">-- select --</option>
+      <option tal:repeat="t view/get_templates"
+              tal:attributes="value t/UID;
+                              selected python:tpl and t.UID() == tpl.UID() and 'selected' or None"
+              tal:content="t/Title"/>
+    </select>
+    <a tal:condition="python:not view.get_templates()"
+       tal:attributes="href string:${portal_url}/setup/certificatetemplates">
+      No templates for this client: create one</a>
+  </form>
+
+  <!-- 2. samples, editable parts, preview / issue -->
+  <form method="post" tal:condition="tpl"
+        tal:attributes="action string:${context/absolute_url}/certificates">
+    <input type="hidden" name="_authenticator"
+           tal:attributes="value context/@@authenticator/token"/>
+    <input type="hidden" name="template" tal:attributes="value python:tpl.UID()"/>
+
+    <h3>Samples</h3>
+    <p tal:define="sel view/selected_uids">
+      <label class="mr-3" tal:repeat="s view/get_samples">
+        <input type="checkbox" name="samples:list"
+               tal:attributes="value s/UID;
+                               checked python:s.UID() in sel and 'checked' or None"/>
+        <span tal:replace="s/getId"/>
+        (<span tal:replace="python:s.getSampleType().Title()"/>,
+         <span tal:replace="python:context.portal_workflow.getInfoFor(s, 'review_state')"/>)
+      </label>
+    </p>
+
+    <details>
+      <summary><b>Edit header / body / footer for this certificate</b>
+        (template defaults; changes apply to this certificate only)</summary>
+      <tal:p repeat="name python:['header', 'body', 'footer', 'css']">
+        <label tal:content="name"/>
+        <textarea class="form-control text-monospace" rows="8"
+                  tal:attributes="name name"
+                  tal:content="python:view.part(name)"></textarea>
+      </tal:p>
+    </details>
+
+    <div class="mt-3">
+      <button type="submit" name="action" value="preview"
+              class="btn btn-secondary">Preview</button>
+      <button type="submit" name="action" value="issue"
+              class="btn btn-success"
+              tal:condition="view/can_issue"
+              tal:attributes="disabled python:not (data and data['can_issue']) and 'disabled' or None">
+        Issue certificate</button>
+      <span class="text-muted ml-2" tal:condition="not:data">
+        Preview first: Issue is enabled when all conditions are met.</span>
+    </div>
+  </form>
+
+  <div class="alert alert-danger mt-3" tal:condition="view/error"
+       tal:content="view/error"/>
+
+  <tal:preview condition="data">
+    <h3 class="mt-3">Conditions</h3>
+    <ul class="list-unstyled">
+      <li tal:repeat="c data/conditions">
+        <span tal:replace="python:c[1] and u'✅' or u'❌'"/>
+        <span tal:replace="python:c[0]"/>
+        <small class="text-muted" tal:content="python:c[2]"/>
+      </li>
+    </ul>
+    <h3>Preview</h3>
+    <iframe style="width:100%;height:900px;border:1px solid #ccc;background:#fff"
+            tal:attributes="srcdoc view/html"></iframe>
+  </tal:preview>
+</tal:v>
+</metal:core>
+</body>
+</html>

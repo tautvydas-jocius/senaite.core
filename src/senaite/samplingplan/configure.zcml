@@ -38,6 +38,20 @@
       permission="zope2.View"
       layer=".interfaces.ISamplingPlanLayer" />
 
+  <!-- Batch certificates -->
+  <browser:page
+      for="bika.lims.interfaces.IBatch"
+      name="certificates"
+      class=".cert_browser.BatchCertificatesView"
+      permission="zope2.View"
+      layer=".interfaces.ISamplingPlanLayer" />
+  <browser:page
+      for=".cert_content.ICertificateTemplates"
+      name="view"
+      class=".cert_browser.CertificateTemplatesView"
+      permission="zope2.View"
+      layer=".interfaces.ISamplingPlanLayer" />
+
   <genericsetup:registerProfile
       name="default"
       title="SENAITE Sampling Plan"
