@@ -14,6 +14,8 @@ from bika.lims.workflow import getTransitionDate
 from cgi import escape
 from Products.PageTemplates.ZopePageTemplate import ZopePageTemplate
 from senaite.samplingplan.cert_content import get_images
+from senaite.samplingplan.component_rules import status
+from senaite.samplingplan.components import get_components
 from senaite.samplingplan.cert_rules import CONFORMS
 from senaite.samplingplan.cert_rules import NOT_CONFORMS
 from senaite.samplingplan.cert_rules import apply_rule
@@ -97,7 +99,14 @@ def analysis_data(analysis, rules):
         specs=rr, html=False) or u""
     keyword = analysis.getKeyword()
     method = analysis.getMethod()
+    components = get_components(analysis)
     return {
+        # every component (SST, raw, reported) with value, limit, ok
+        "components": components,
+        "component": dict((c["keyword"], c) for c in components),
+        "reported_components": [c for c in components
+                                if c["role"] == "reported"],
+        "components_status": status(components),
         "keyword": keyword,
         "title": title_of(analysis),
         "raw": api.safe_unicode(raw or u""),

@@ -12,6 +12,7 @@ from senaite.core.catalog import ANALYSIS_CATALOG
 from senaite.core.content.base import Container
 from senaite.core.permissions import ManageWorksheets
 from senaite.samplingplan import _
+from senaite.samplingplan.components import badge
 from Products.Five.browser import BrowserView
 from zope.interface import Interface
 from zope.interface import implementer
@@ -62,6 +63,8 @@ class AnalysesWorklistView(ListingView):
             ("Analyst", {"title": _(u"Analyst")}),
             ("Worksheet", {"title": _(u"Worksheet"), "toggle": False}),
             ("Result", {"title": _(u"Result"), "toggle": True}),
+            ("Components", {"title": _(u"Components"), "toggle": True,
+                            "sortable": False}),
         ))
 
     def update(self):
@@ -126,6 +129,7 @@ class AnalysesWorklistView(ListingView):
         ws = obj.getWorksheet()
         item["Worksheet"] = ws and api.get_id(ws) or ""
         item["Result"] = obj.getFormattedResult(html=False) or ""
+        item["replace"]["Components"] = badge(obj)
         return item
 
 

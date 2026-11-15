@@ -15,6 +15,34 @@
            name="senaite.samplingplan.sample"
            provides="archetypes.schemaextender.interfaces.ISchemaExtender" />
 
+  <adapter factory=".extender.ServiceComponentsExtender"
+           name="senaite.samplingplan.service_components"
+           provides="archetypes.schemaextender.interfaces.ISchemaExtender" />
+  <adapter factory=".extender.SpecComponentsExtender"
+           name="senaite.samplingplan.spec_components"
+           provides="archetypes.schemaextender.interfaces.ISchemaExtender" />
+
+  <!-- Test components -->
+  <adapter for="bika.lims.interfaces.IRoutineAnalysis"
+           factory=".components.SSTSubmitGuard"
+           provides="bika.lims.interfaces.IGuardAdapter"
+           name="senaite.samplingplan.sst" />
+  <subscriber for="bika.lims.interfaces.IRoutineAnalysis
+                   Products.DCWorkflow.interfaces.IAfterTransitionEvent"
+              handler=".components.freeze_limits" />
+  <subscriber for="bika.lims.browser.analyses.view.AnalysesView *"
+              provides="senaite.app.listing.interfaces.IListingViewAdapter"
+              factory=".components.ComponentsColumn" />
+  <browser:page for="bika.lims.interfaces.IRoutineAnalysis" name="components"
+      class=".components.AnalysisComponentsView" permission="zope2.View"
+      layer=".interfaces.ISamplingPlanLayer" />
+  <browser:page for="bika.lims.interfaces.IAnalysisService" name="components"
+      class=".components.ServiceComponentsView" permission="zope2.View"
+      layer=".interfaces.ISamplingPlanLayer" />
+  <browser:page for="bika.lims.interfaces.IAnalysisSpec" name="components"
+      class=".components.SpecComponentsView" permission="zope2.View"
+      layer=".interfaces.ISamplingPlanLayer" />
+
   <!-- Auto-login: BatchPlanField.set schedules it before commit -->
 
   <!-- Plan editor = the sample add form on the plan -->
