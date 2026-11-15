@@ -55,8 +55,14 @@ else:
     svc.setInterimFields(sst + calc_interims)
     svc.reindexObject()
 svc.getField("ComponentLimits").set(svc, json.dumps({
-    "SST_RSD": "sst", "SST_TAIL": "sst", "SST_RES": "sst",
-    "AREA_S": "raw", "AREA_STD": "raw", "W_S": "raw", "W_STD": "raw"}))
+    "SST_RSD": {"role": "sst", "min": "", "max": "2.0"},
+    "SST_TAIL": {"role": "sst", "min": "", "max": "2.0"},
+    "SST_RES": {"role": "sst", "min": "2.0", "max": ""},
+    "AREA_S": {"role": "raw", "min": "", "max": ""},
+    "AREA_STD": {"role": "raw", "min": "", "max": ""},
+    "W_S": {"role": "raw", "min": "", "max": ""},
+    "W_STD": {"role": "raw", "min": "", "max": ""},
+}))
 # components are entered in the form, keep the results row narrow
 interims = svc.getInterimFields()
 for i in interims:
@@ -77,26 +83,8 @@ if spec is not None:
         rr.append({"keyword": KW, "uid": api.get_uid(svc),
                    "min": "95.0", "max": "105.0"})
         spec.setResultsRange(rr)
-    from plone.namedfile.file import NamedBlobFile
-    from senaite.samplingplan.dynspec_rows import write_xlsx, XLSX
-    folder = api.get_senaite_setup().dynamicanalysisspecs
-    title = u"Dynamic limits - SKU-3003 assay components"
-    dyn = [o for o in folder.objectValues() if api.get_title(o) == title]
-    rows = [{"Keyword": KW, "min": "95.0", "max": "105.0"},
-            {"Keyword": KW + ".SST_RSD", "max": "1.0"},
-            {"Keyword": KW + ".SST_TAIL", "max": "2.0"},
-            {"Keyword": KW + ".SST_RES", "min": "2.0"}]
-    data = write_xlsx(["Keyword", "SamplePoint", "min", "max"], rows)
-    if dyn:
-        dyn = dyn[0]
-    else:
-        dyn = api.create(folder, "DynamicAnalysisSpec", title=title)
-    dyn.specs_file = NamedBlobFile(data=data, filename=u"sku3003.xlsx",
-                                   contentType=XLSX)
-    dyn.reindexObject()
-    if not spec.getDynamicAnalysisSpec():
-        spec.setDynamicAnalysisSpec(api.get_uid(dyn))
-    print("dynamic spec: %s" % api.get_url(dyn))
+    spec.getField("ComponentSpecs").set(spec, json.dumps(
+        {KW: {"SST_RSD": {"min": "", "max": "1.0"}}}))
     spec.reindexObject()
 if KW not in [a.getKeyword() for a in sample.getAnalyses(full_objects=True)]:
     uids = [a.getServiceUID for a in sample.getAnalyses()] + [api.get_uid(svc)]

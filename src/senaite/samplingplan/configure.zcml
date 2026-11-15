@@ -18,6 +18,9 @@
   <adapter factory=".extender.ServiceComponentsExtender"
            name="senaite.samplingplan.service_components"
            provides="archetypes.schemaextender.interfaces.ISchemaExtender" />
+  <adapter factory=".extender.SpecComponentsExtender"
+           name="senaite.samplingplan.spec_components"
+           provides="archetypes.schemaextender.interfaces.ISchemaExtender" />
 
   <!-- Test components -->
   <adapter for="bika.lims.interfaces.IRoutineAnalysis"
@@ -36,8 +39,8 @@
   <browser:page for="bika.lims.interfaces.IAnalysisService" name="components"
       class=".components.ServiceComponentsView" permission="zope2.View"
       layer=".interfaces.ISamplingPlanLayer" />
-  <browser:page for="senaite.core.interfaces.IDynamicAnalysisSpec" name="rows"
-      class=".dynspec_rows.DynamicSpecRowsView" permission="zope2.View"
+  <browser:page for="bika.lims.interfaces.IAnalysisSpec" name="components"
+      class=".components.SpecComponentsView" permission="zope2.View"
       layer=".interfaces.ISamplingPlanLayer" />
 
   <!-- Auto-login: BatchPlanField.set schedules it before commit -->

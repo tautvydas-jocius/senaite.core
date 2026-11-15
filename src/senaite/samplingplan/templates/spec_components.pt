@@ -1,0 +1,35 @@
+<html xmlns="http://www.w3.org/1999/xhtml"
+      xmlns:tal="http://xml.zope.org/namespaces/tal"
+      xmlns:metal="http://xml.zope.org/namespaces/metal"
+      metal:use-macro="context/main_template/macros/master">
+<body>
+<metal:t fill-slot="content-title"><h1>Component limits: <span tal:replace="context/Title"/></h1></metal:t>
+<metal:c fill-slot="content-core" tal:define="rows view/rows">
+  <p class="text-muted">
+    Product-specific limits for the components of the tests in this
+    specification. Leave empty to use the test's default.
+  </p>
+  <div class="alert alert-info" tal:condition="not:rows">
+    None of the tests in this specification has components with limits.
+  </div>
+  <form method="post" tal:condition="rows"
+        tal:attributes="action string:${context/absolute_url}/components">
+    <input type="hidden" name="_authenticator" tal:attributes="value context/@@authenticator/token"/>
+    <table class="table table-sm">
+      <tr><th>Test</th><th>Component</th><th>Role</th><th>Test default</th><th>Min</th><th>Max</th></tr>
+      <tr tal:repeat="r rows">
+        <td tal:content="r/service"/>
+        <td tal:content="r/title"/>
+        <td tal:content="r/role"/>
+        <td tal:content="r/default"/>
+        <td><input type="text" class="form-control form-control-sm" size="6"
+                   tal:attributes="name string:min_${r/skw}__${r/keyword}; value r/min"/></td>
+        <td><input type="text" class="form-control form-control-sm" size="6"
+                   tal:attributes="name string:max_${r/skw}__${r/keyword}; value r/max"/></td>
+      </tr>
+    </table>
+    <button type="submit" name="save" value="1" class="btn btn-primary">Save</button>
+  </form>
+</metal:c>
+</body>
+</html>
