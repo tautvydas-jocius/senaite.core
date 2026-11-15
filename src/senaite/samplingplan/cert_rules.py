@@ -75,35 +75,51 @@ def apply_rule(rule, raw, formatted, in_spec):
     return formatted
 
 
-def check_conditions(analyses, required=(), min_passed=0, no_oos=False):
+CONDITION_KINDS = (
+    ("verified", u"Tests must be verified"),
+    ("min_in_spec", u"Minimum number of results within specification"),
+    ("no_oos", u"No result out of specification"),
+)
+
+
+def check_conditions(analyses, conditions=()):
     """Evaluates the issue conditions of a template.
 
-    :param analyses: list of dicts with keys keyword, verified, in_spec
-    :returns: list of (label, ok, detail); issue allowed when all ok
+    :param analyses: list of dicts with keys keyword, title, verified, in_spec
+    :param conditions: rows {"kind", "tests": [keywords] (empty = all tests),
+                       "value"}
+    :returns: list of (label, ok, detail); issue allowed when all ok.
+              The first entry is built in: reported results must be verified.
     """
-    out = []
-    verified = [a for a in analyses if a.get("verified")]
+    titles = dict((a["keyword"], a.get("title") or a["keyword"])
+                  for a in analyses)
+    names = lambda kws: u", ".join(titles.get(k, k) for k in kws)
 
     unverified = [a["keyword"] for a in analyses if not a.get("verified")]
-    out.append((u"All reported results are verified", not unverified,
-                u", ".join(unverified)))
+    out = [(u"All reported results are verified", not unverified,
+            names(unverified))]
 
-    if required:
-        got = set(a["keyword"] for a in verified)
-        missing = [k for k in required if k not in got]
-        out.append((u"Required tests verified: {}".format(u", ".join(required)),
-                    not missing, u"missing: " + u", ".join(missing)
-                    if missing else u""))
-
-    if min_passed:
-        passed = len([a for a in verified if a.get("in_spec") is True])
-        out.append((u"At least {} results within specification".format(
-            min_passed), passed >= min_passed, u"{} passed".format(passed)))
-
-    if no_oos:
-        oos = [a["keyword"] for a in verified if a.get("in_spec") is False]
-        out.append((u"No result out of specification", not oos,
-                    u", ".join(oos)))
+    for row in conditions or ():
+        kind = row.get("kind")
+        tests = [t for t in (row.get("tests") or []) if t]
+        scope = [a for a in analyses if not tests or a["keyword"] in tests]
+        scope_label = names(tests) if tests else u"all tests"
+        if kind == "verified":
+            got = set(a["keyword"] for a in scope if a.get("verified"))
+            missing = [k for k in (tests or titles.keys()) if k not in got]
+            out.append((u"Must be verified: {}".format(scope_label),
+                        not missing, names(missing)))
+        elif kind == "min_in_spec":
+            need = int(to_float(row.get("value")) or 0)
+            passed = len([a for a in scope
+                          if a.get("verified") and a.get("in_spec") is True])
+            out.append((u"At least {} results within specification ({})"
+                        .format(need, scope_label), passed >= need,
+                        u"{} of {}".format(passed, len(scope))))
+        elif kind == "no_oos":
+            oos = [a["keyword"] for a in scope if a.get("in_spec") is False]
+            out.append((u"No result out of specification ({})".format(
+                scope_label), not oos, names(oos)))
     return out
 
 
@@ -129,11 +145,19 @@ if __name__ == "__main__":
     assert find_rule(rules, "WATER") is below
     assert find_rule([], "X") is None
 
-    an = [{"keyword": "A", "verified": True, "in_spec": True},
-          {"keyword": "B", "verified": True, "in_spec": False},
-          {"keyword": "C", "verified": False, "in_spec": None}]
-    res = check_conditions(an, required=["A", "D"], min_passed=2, no_oos=True)
+    an = [{"keyword": "A", "title": "Assay", "verified": True, "in_spec": True},
+          {"keyword": "B", "title": "Water", "verified": True, "in_spec": False},
+          {"keyword": "C", "title": "Micro", "verified": False, "in_spec": None}]
+    rows = [{"kind": "verified", "tests": ["A", "D"]},
+            {"kind": "min_in_spec", "tests": [], "value": "2"},
+            {"kind": "no_oos", "tests": []}]
+    res = check_conditions(an, rows)
     assert [ok for _, ok, _ in res] == [False, False, False, False], res
-    res = check_conditions(an[:1], required=["A"], min_passed=1, no_oos=True)
+    assert res[1][2] == u"D" and res[2][2] == u"1 of 3" and res[3][2] == u"Water"
+    rows = [{"kind": "verified", "tests": ["A"]},
+            {"kind": "min_in_spec", "tests": ["A"], "value": "1"},
+            {"kind": "no_oos", "tests": ["A"]}]
+    res = check_conditions(an[:1], rows)
     assert all(ok for _, ok, _ in res), res
+    assert check_conditions([], [])[0][1] is True
     print("cert_rules: all checks passed")

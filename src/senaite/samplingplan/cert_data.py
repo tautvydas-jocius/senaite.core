@@ -187,10 +187,7 @@ def build_data(batch, template, sample_uids=None, certificate=None):
     reported = [a for a in analyses if a["verified"]]
     conclusion = NOT_CONFORMS if any(
         a["in_spec"] is False for a in reported) else CONFORMS
-    conditions = check_conditions(
-        analyses, required=template.getRequiredTests(),
-        min_passed=getattr(template, "min_passed", 0) or 0,
-        no_oos=bool(getattr(template, "no_oos", False)))
+    conditions = check_conditions(analyses, template.getConditions())
     return {
         "batch": {
             "id": api.get_id(batch),
@@ -235,8 +232,8 @@ def render_html(context, parts, data):
     return (u"<!DOCTYPE html><html><head><meta charset='utf-8'/>"
             u"<style>{css}</style></head><body>"
             u"<div class='cert-header'>{header}</div>"
-            u"<div class='cert-footer'>{footer}</div>"
-            u"<div class='cert-body'>{body}</div></body></html>").format(
+            u"<div class='cert-body'>{body}</div>"
+            u"<div class='cert-footer'>{footer}</div></body></html>").format(
                 css=api.safe_unicode(parts.get("css") or u""), **out)
 
 

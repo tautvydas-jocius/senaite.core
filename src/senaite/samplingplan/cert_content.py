@@ -18,6 +18,7 @@ from senaite.core.schema.fields import DataGridRow
 from senaite.core.z3cform.widgets.datagrid import DataGridWidgetFactory
 from senaite.core.z3cform.widgets.uidreference import UIDReferenceWidgetFactory
 from senaite.samplingplan import _
+from senaite.samplingplan.cert_rules import CONDITION_KINDS
 from senaite.samplingplan.cert_rules import MODES
 from zope import schema
 from zope.interface import Interface
@@ -40,6 +41,27 @@ class IBatchCertificate(Interface):
 
 MODE_VOCABULARY = SimpleVocabulary(
     [SimpleTerm(k, k, t) for k, t in MODES])
+CONDITION_VOCABULARY = SimpleVocabulary(
+    [SimpleTerm(k, k, t) for k, t in CONDITION_KINDS])
+
+SERVICE_QUERY = {"portal_type": "AnalysisService", "is_active": True,
+                 "sort_on": "sortable_title", "sort_order": "ascending"}
+SERVICE_COLUMNS = [{"name": "Title", "label": _(u"Test")},
+                   {"name": "getKeyword", "label": _(u"Keyword")}]
+
+
+def service_keywords(uids):
+    """Service UIDs -> keywords (unknown/removed services are dropped)"""
+    if not uids:
+        return []
+    if not isinstance(uids, (list, tuple)):
+        uids = [uids]
+    out = []
+    for uid in uids:
+        obj = api.get_object(uid, default=None)
+        if obj is not None:
+            out.append(obj.getKeyword())
+    return out
 
 DEFAULT_CSS = u"""@page { size: A4; margin: 30mm 15mm 25mm 15mm; }
 body { font-family: sans-serif; font-size: 9pt; }
@@ -71,13 +93,34 @@ This certificate relates only to the samples listed."""
 
 class IRuleRecord(Interface):
     """One result formatting rule"""
-    directives.widget("keyword", style=u"width:120px!important")
-    keyword = schema.TextLine(
-        title=_(u"Test keyword (empty = all tests)"), required=False)
+    directives.widget("test", UIDReferenceWidgetFactory, catalog=SETUP_CATALOG,
+                      query=SERVICE_QUERY, columns=SERVICE_COLUMNS,
+                      display_template="${Title}")
+    test = UIDReferenceField(
+        title=_(u"Test (empty = all tests)"),
+        allowed_types=("AnalysisService", ), multi_valued=False,
+        required=False)
     mode = schema.Choice(
         title=_(u"Mode"), vocabulary=MODE_VOCABULARY, default="exact",
         required=True)
     value = schema.TextLine(title=_(u"Value"), required=False)
+
+
+class IConditionRecord(Interface):
+    """One issue condition"""
+    kind = schema.Choice(
+        title=_(u"Condition"), vocabulary=CONDITION_VOCABULARY,
+        default="verified", required=True)
+    directives.widget("tests", UIDReferenceWidgetFactory,
+                      catalog=SETUP_CATALOG, query=SERVICE_QUERY,
+                      columns=SERVICE_COLUMNS, display_template="${Title}")
+    tests = UIDReferenceField(
+        title=_(u"Tests (empty = all tests)"),
+        allowed_types=("AnalysisService", ), multi_valued=True,
+        required=False)
+    value = schema.TextLine(
+        title=_(u"Value"), description=_(u"Number, for the minimum"),
+        required=False)
 
 
 class ICertificateTemplatesSchema(model.Schema):
@@ -87,11 +130,13 @@ class ICertificateTemplatesSchema(model.Schema):
 class ICertificateTemplateSchema(model.Schema):
     """Certificate Template"""
 
-    model.fieldset("layout", label=_(u"Header / Body / Footer"),
-                   fields=["header", "body", "footer", "css"])
     model.fieldset("rules", label=_(u"Result rules"), fields=["rules"])
     model.fieldset("conditions", label=_(u"Issue conditions"),
-                   fields=["required_tests", "min_passed", "no_oos"])
+                   fields=["conditions"])
+
+    # Header/body/footer/css are edited in the Designer (code editor with
+    # live preview), not in this form
+    directives.omitted("header", "body", "footer", "css")
 
     title = schema.TextLine(title=_(u"Name"), required=True)
     description = schema.Text(title=_(u"Description"), required=False)
@@ -114,12 +159,10 @@ class ICertificateTemplateSchema(model.Schema):
 
     # Plain textareas on purpose: a rich text editor would strip the
     # tal:* attributes and ${...} placeholders
-    directives.widget("header", rows=8)
     header = schema.Text(
         title=_(u"Header (HTML page template)"), default=DEFAULT_HEADER,
         description=_(u"Repeated on every page. Placeholders: see Body"),
         required=False)
-    directives.widget("body", rows=20)
     body = schema.Text(
         title=_(u"Body (HTML page template)"), default=DEFAULT_BODY,
         description=_(
@@ -134,11 +177,9 @@ class ICertificateTemplateSchema(model.Schema):
             u"tal:repeat=\"r rejected_samples\" with ${r/id} "
             u"${r/date_rejected} ${r/reason}"),
         required=False)
-    directives.widget("footer", rows=6)
     footer = schema.Text(
         title=_(u"Footer (HTML page template)"), default=DEFAULT_FOOTER,
         description=_(u"Repeated on every page"), required=False)
-    directives.widget("css", rows=10)
     css = schema.Text(title=_(u"CSS"), default=DEFAULT_CSS, required=False)
 
     directives.widget("rules", DataGridWidgetFactory, allow_insert=False,
@@ -150,16 +191,14 @@ class ICertificateTemplateSchema(model.Schema):
         value_type=DataGridRow(schema=IRuleRecord), default=[],
         required=False)
 
-    required_tests = schema.TextLine(
-        title=_(u"Required tests"),
-        description=_(u"Comma separated keywords that must be verified"),
+    directives.widget("conditions", DataGridWidgetFactory, allow_insert=False,
+                      allow_delete=True, allow_reorder=True, auto_append=True)
+    conditions = schema.List(
+        title=_(u"Issue conditions"),
+        description=_(u"All must be met before a certificate can be issued. "
+                      u"Reported results must always be verified"),
+        value_type=DataGridRow(schema=IConditionRecord), default=[],
         required=False)
-    min_passed = schema.Int(
-        title=_(u"Minimum results within specification"),
-        description=_(u"0 = no minimum"), default=0, required=False)
-    no_oos = schema.Bool(
-        title=_(u"Block issue on any out-of-specification result"),
-        default=False, required=False)
 
 
 @implementer(ICertificateTemplates, ICertificateTemplatesSchema,
@@ -180,12 +219,21 @@ class CertificateTemplate(Container):
 
     @security.protected(permissions.View)
     def getRules(self):
-        return [dict(r) for r in (getattr(self, "rules", None) or [])]
+        """Rules with the picked service resolved to its keyword"""
+        out = []
+        for row in getattr(self, "rules", None) or []:
+            keywords = service_keywords(row.get("test"))
+            out.append({"keyword": keywords and keywords[0] or u"",
+                        "mode": row.get("mode"), "value": row.get("value")})
+        return out
 
     @security.protected(permissions.View)
-    def getRequiredTests(self):
-        value = getattr(self, "required_tests", None) or u""
-        return [k.strip() for k in value.split(",") if k.strip()]
+    def getConditions(self):
+        """Conditions with the picked services resolved to keywords"""
+        return [{"kind": row.get("kind"),
+                 "tests": service_keywords(row.get("tests")),
+                 "value": row.get("value")}
+                for row in getattr(self, "conditions", None) or []]
 
 
 class IBatchCertificateSchema(model.Schema):

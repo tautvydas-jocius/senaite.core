@@ -192,7 +192,7 @@ class CertificateTemplatesView(ListingView):
     def folderitem(self, obj, item, index):
         obj = api.get_object(obj)
         item["replace"]["Title"] = get_link(
-            api.get_url(obj) + "/edit", api.get_title(obj))
+            api.get_url(obj) + "/designer", api.get_title(obj))
         client = obj.getRawClient()
         client = client and api.get_object(client, default=None)
         item["Client"] = client and api.get_title(client) or ""

@@ -31,9 +31,10 @@
   <property name="allow_discussion">False</property>
 
   <!-- what are our available view methods, and what's the default? -->
-  <property name="default_view">view</property>
+  <property name="default_view">designer</property>
   <!-- the view methods below will be selectable via the display tab -->
   <property name="view_methods">
+    <element value="designer"/>
     <element value="view"/>
   </property>
   <property name="default_view_fallback">False</property>
@@ -67,6 +68,19 @@
           icon_expr=""
           link_target=""
           url_expr="string:${object_url}"
+          visible="True">
+    <permission value="View"/>
+  </action>
+
+  <!-- Designer -->
+  <action title="Designer"
+          action_id="designer"
+          category="object"
+          condition_expr=""
+          description=""
+          icon_expr=""
+          link_target=""
+          url_expr="string:${object_url}/designer"
           visible="True">
     <permission value="View"/>
   </action>

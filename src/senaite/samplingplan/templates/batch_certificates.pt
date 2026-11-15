@@ -95,14 +95,16 @@
        tal:content="view/error"/>
 
   <tal:preview condition="data">
-    <h3 class="mt-3">Conditions</h3>
-    <ul class="list-unstyled">
-      <li tal:repeat="c data/conditions">
-        <span tal:replace="python:c[1] and u'✅' or u'❌'"/>
-        <span tal:replace="python:c[0]"/>
-        <small class="text-muted" tal:content="python:c[2]"/>
-      </li>
-    </ul>
+    <h3 class="mt-3">Issue conditions</h3>
+    <table class="table table-sm table-bordered" style="width:auto">
+      <tr><th>Condition</th><th>Status</th><th>Detail</th></tr>
+      <tr tal:repeat="c data/conditions">
+        <td tal:content="python:c[0]"/>
+        <td><span tal:attributes="class python:c[1] and 'badge badge-success' or 'badge badge-danger'"
+                  tal:content="python:c[1] and 'Met' or 'Not met'"/></td>
+        <td tal:content="python:c[2]"/>
+      </tr>
+    </table>
     <h3>Preview</h3>
     <iframe style="width:100%;height:900px;border:1px solid #ccc;background:#fff"
             tal:attributes="srcdoc view/html"></iframe>
