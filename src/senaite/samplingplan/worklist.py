@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Analyses worklist: every routine analysis in one listing, filterable,
-with bulk "Assign to <analyst>" (sets the core Analysis.Analyst field)"""
+"""Analyses worklist: every routine analysis in one native listing (state
+tabs, search box, sorting) with bulk "Assign to <analyst>" (sets the core Analysis.Analyst field)"""
 import collections
 
 from bika.lims import api
@@ -9,26 +9,16 @@ from bika.lims.utils import getUsers
 from plone.supermodel import model
 from senaite.app.listing import ListingView
 from senaite.core.catalog import ANALYSIS_CATALOG
-from senaite.core.catalog import SETUP_CATALOG
 from senaite.core.content.base import Container
 from senaite.core.permissions import ManageWorksheets
 from senaite.samplingplan import _
 from Products.Five.browser import BrowserView
-from Products.Five.browser.pagetemplatefile import ViewPageTemplateFile
 from zope.interface import Interface
 from zope.interface import implementer
 
 OPEN_STATES = ["unassigned", "assigned"]
 ANALYST_ROLES = ["Manager", "LabManager", "Analyst"]
-# filter name -> catalog index
-FILTERS = collections.OrderedDict((
-    ("analyst", "getAnalyst"),
-    ("service", "getServiceUID"),
-    ("sampletype", "getSampleTypeUID"),
-    ("client", "getClientUID"),
-    ("sample", "getRequestID"),
-))
-COOKIE = "worklist_{}"
+
 
 
 class IAnalysesFolder(Interface):
@@ -51,15 +41,12 @@ def get_analysts():
 
 
 class AnalysesWorklistView(ListingView):
-    template = ViewPageTemplateFile("templates/worklist.pt")
-
     def __init__(self, context, request):
         super(AnalysesWorklistView, self).__init__(context, request)
         self.catalog = ANALYSIS_CATALOG
         self.contentFilter = {"portal_type": "Analysis",
                               "sort_on": "getDueDate",
                               "sort_order": "ascending"}
-        self.show_search = False  # no text index on analyses
         self.show_select_column = True
         self.pagesize = 50
         self.title = _(u"Analyses")
@@ -98,28 +85,6 @@ class AnalysesWorklistView(ListingView):
                   {"review_state": "to_be_verified"}),
             state("all", _(u"All"), {}),
         ]
-        self.filters = self.get_filters()
-        for name, value in self.filters.items():
-            if value:
-                self.contentFilter[FILTERS[name]] = value
-
-    def get_filters(self):
-        """Filter values: from the filter form (saved as cookies, which the
-        listing's ajax calls send along) else from the cookies"""
-        form, out = self.request.form, {}
-        submitted = "worklist_filter" in form
-        for name in FILTERS:
-            key = COOKIE.format(name)
-            if submitted:
-                value = (form.get(name) or "").strip()
-                if value:
-                    self.request.response.setCookie(key, value, path="/")
-                else:
-                    self.request.response.expireCookie(key, path="/")
-            else:
-                value = self.request.cookies.get(key, "")
-            out[name] = value
-        return out
 
     def can_assign(self):
         return api.security.check_permission(ManageWorksheets, self.portal)
@@ -137,17 +102,6 @@ class AnalysesWorklistView(ListingView):
         out.append({"id": "clear_analyst", "title": _(u"Unassign"), "url": url,
                     "css_class": "btn-outline-secondary"})
         return out
-
-    # --- filter form choices --------------------------------------------
-    def setup_choices(self, portal_type):
-        return [(api.get_uid(b), api.get_title(b)) for b in api.search(
-            {"portal_type": portal_type, "is_active": True,
-             "sort_on": "sortable_title"}, SETUP_CATALOG)]
-
-    def client_choices(self):
-        return [(api.get_uid(b), api.get_title(b)) for b in api.search(
-            {"portal_type": "Client", "sort_on": "sortable_title"},
-            "senaite_catalog_client")]
 
     def folderitem(self, obj, item, index):
         obj = api.get_object(obj)
