@@ -8,8 +8,12 @@ from Products.CMFCore.permissions import ModifyPortalContent
 from Products.Five.browser import BrowserView
 from Products.Five.browser.pagetemplatefile import ViewPageTemplateFile
 from senaite.core.catalog import SAMPLE_CATALOG
+from senaite.core.catalog import SETUP_CATALOG
 from senaite.samplingplan import _
 from senaite.samplingplan import logger
+from senaite.samplingplan.cert_content import DEFAULT_BODY
+from senaite.samplingplan.cert_content import DEFAULT_CSS
+from senaite.samplingplan.cert_content import SHARED_PARTS
 from senaite.samplingplan.cert_data import build_data
 from senaite.samplingplan.cert_data import render_html
 
@@ -89,25 +93,96 @@ class CertificateDesignerView(BrowserView):
             return self.preview().encode("utf-8")
         if action == "save":
             CheckAuthenticator(self.request)
-            if not api.security.check_permission(ModifyPortalContent,
-                                                 self.context):
+            if not self.can_edit():
                 raise api.APIError("Not allowed")
-            for name in PARTS:
-                if name in form:
-                    setattr(self.context, name,
-                            api.safe_unicode(form[name]))
+            share = form.get("share")
+            for name in self.parts():
+                if name not in form:
+                    continue
+                if self.is_template() and name in SHARED_PARTS:
+                    uid = form.get(SHARED_PARTS[name]) or u""
+                    setattr(self.context, SHARED_PARTS[name], uid)
+                    if uid and name != share:
+                        continue  # editor shows the block, keep own part
+                setattr(self.context, name, api.safe_unicode(form[name]))
+            if share in SHARED_PARTS and self.is_template():
+                self.make_block(share)
             self.context.reindexObject()
-            self.context.plone_utils.addPortalMessage(_(u"Template saved"))
+            self.context.plone_utils.addPortalMessage(_(u"Saved"))
             return self.request.response.redirect(
                 api.get_url(self.context) + "/designer")
         return self.template()
+
+    def make_block(self, name):
+        """Copies this template's header/footer into a new shared block
+        and links it"""
+        block = api.create(
+            api.get_parent(self.context), "CertificateBlock",
+            title=u"{} {}".format(api.safe_unicode(
+                api.get_title(self.context)), name))
+        block.html = getattr(self.context, name, u"")
+        block.reindexObject()
+        setattr(self.context, SHARED_PARTS[name], api.get_uid(block))
+        self.context.plone_utils.addPortalMessage(
+            _(u"Created shared ${name} '${title}'",
+              mapping={"name": name, "title": api.get_title(block)}))
 
     # --- helpers for the page template ---------------------------------------
     def palette(self):
         return PALETTE
 
+    def is_template(self):
+        return api.get_portal_type(self.context) == "CertificateTemplate"
+
+    def parts(self):
+        return PARTS if self.is_template() else ("html", )
+
     def part(self, name):
+        """Own source of a part (shared blocks are swapped in by the JS)"""
         return api.safe_unicode(getattr(self.context, name, u"") or u"")
+
+    def shareable(self, name):
+        return self.is_template() and name in SHARED_PARTS
+
+    def block_uid(self, name):
+        return getattr(self.context, SHARED_PARTS.get(name, ""), None) or u""
+
+    def get_blocks(self):
+        """Shared headers/footers next to this template"""
+        brains = api.search({"portal_type": "CertificateBlock",
+                             "is_active": True, "sort_on": "sortable_title"},
+                            SETUP_CATALOG)
+        used = [self.block_uid(n) for n in SHARED_PARTS]
+        out = []
+        for brain in brains:
+            block = api.get_object(brain)
+            out.append({"uid": api.get_uid(block),
+                        "title": api.get_title(block),
+                        "url": api.get_url(block),
+                        "html": api.safe_unicode(block.html or u"")})
+        # keep a linked but deactivated block selectable
+        for uid in used:
+            if uid and uid not in [b["uid"] for b in out]:
+                block = api.get_object(uid, default=None)
+                if block is not None:
+                    out.append({"uid": uid, "title": api.get_title(block),
+                                "url": api.get_url(block),
+                                "html": api.safe_unicode(block.html or u"")})
+        return out
+
+    def used_by(self):
+        """Templates using this block (block designer only)"""
+        if self.is_template():
+            return []
+        uid = api.get_uid(self.context)
+        brains = api.search({"portal_type": "CertificateTemplate"},
+                            SETUP_CATALOG)
+        out = []
+        for brain in brains:
+            tpl = api.get_object(brain)
+            if uid in [getattr(tpl, a, None) for a in SHARED_PARTS.values()]:
+                out.append(tpl)
+        return out
 
     def can_edit(self):
         return api.security.check_permission(ModifyPortalContent,
@@ -148,7 +223,11 @@ class CertificateDesignerView(BrowserView):
         batch = api.get_object(form.get("batch") or "", default=None)
         if batch is None:
             return u"<p style='font-family:sans-serif'>No batch selected</p>"
-        parts = dict((n, form.get(n, self.part(n))) for n in PARTS)
+        if self.is_template():
+            parts = dict((n, form.get(n, self.part(n))) for n in PARTS)
+        else:  # a block: show it as the header of the default layout
+            parts = {"header": form.get("html", self.part("html")),
+                     "body": DEFAULT_BODY, "footer": u"", "css": DEFAULT_CSS}
         try:
             data = build_data(batch, self.context)
             html = render_html(batch, parts, data)

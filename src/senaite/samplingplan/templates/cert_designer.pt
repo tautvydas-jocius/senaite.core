@@ -22,6 +22,7 @@
     .palette h6 { margin: 6px 0 2px; font-size: 11px; text-transform: uppercase; color: #777; }
     .palette button { margin: 0 4px 4px 0; padding: 1px 6px; font-size: 12px; }
     .part-tab.active { font-weight: bold; }
+    .CodeMirror-readonly .CodeMirror { background: #f6f6f6; }
   </style>
 </tal:css>
 <form method="post" id="designer-form"
@@ -34,12 +35,36 @@
     <div class="left">
       <div class="btn-group mb-2" role="group">
         <button type="button" class="btn btn-sm btn-outline-secondary part-tab"
-                tal:repeat="name python:['header', 'body', 'footer', 'css']"
+                tal:repeat="name view/parts"
                 tal:attributes="data-part name"
-                tal:content="python:name.capitalize()"/>
+                tal:content="python:name == 'html' and 'Header / footer' or name.capitalize()"/>
       </div>
-      <tal:p repeat="name python:['header', 'body', 'footer', 'css']">
+      <div class="alert alert-info py-1 small" tal:define="used view/used_by"
+           tal:condition="not:view/is_template">
+        Shared block: changes apply to every template using it
+        (issued certificates keep their PDF).
+        <tal:u condition="used">Used by:
+          <a tal:repeat="t used" tal:attributes="href string:${t/absolute_url}/designer"
+             tal:content="python:t.Title()" class="mr-1"/></tal:u>
+        <tal:u condition="not:used">Not used by any template yet.</tal:u>
+      </div>
+      <tal:p repeat="name view/parts">
         <div class="part-editor" tal:attributes="data-part name">
+          <div class="form-inline mb-1 small" tal:condition="python:view.shareable(name)">
+            <select class="form-control form-control-sm shared mr-2"
+                    tal:attributes="name python:'%s_block' % name; data-part name">
+              <option value="" tal:content="string:Own ${name} (this template only)"/>
+              <option tal:repeat="b view/get_blocks"
+                      tal:attributes="value b/uid; data-url b/url;
+                                      selected python:b['uid'] == view.block_uid(name) or None"
+                      tal:content="string:Shared: ${b/title}"/>
+            </select>
+            <a class="edit-shared" href="#">Edit shared block</a>
+            <button type="submit" name="share" class="btn btn-sm btn-link make-shared"
+                    tal:condition="view/can_edit"
+                    tal:attributes="value name"
+                    tal:content="string:Save as shared ${name}"/>
+          </div>
           <textarea tal:attributes="name name; data-mode python:name == 'css' and 'css' or 'htmlmixed'"
                     tal:content="python:view.part(name)"></textarea>
         </div>
@@ -76,10 +101,16 @@
     </div>
   </div>
 
+  <textarea hidden="hidden" class="block-src" tal:repeat="b view/get_blocks"
+            tal:attributes="data-uid b/uid" tal:content="b/html"></textarea>
+
   <div class="mt-3">
     <button type="submit" class="btn btn-primary" tal:condition="view/can_edit">Save</button>
-    <a class="btn btn-secondary" tal:attributes="href string:${context/absolute_url}/edit">
+    <a class="btn btn-secondary" tal:condition="view/is_template"
+       tal:attributes="href string:${context/absolute_url}/edit">
       Rules and conditions</a>
+    <a class="btn btn-secondary" tal:condition="not:view/is_template"
+       tal:attributes="href string:${context/absolute_url}/edit">Name</a>
   </div>
 </form>
 
@@ -90,10 +121,13 @@
 <script>
 (function () {
   var form = document.getElementById("designer-form");
-  var editors = {}, current = "body", timer = null;
+  var editors = {}, own = {}, timer = null;
+  var current = document.querySelector(".part-tab").dataset.part;
+  current = document.querySelector(".part-tab[data-part=body]") ? "body" : current;
 
   function show(part) {
     current = part;
+    try { sessionStorage.setItem("designer-tab", part); } catch (e) {}
     document.querySelectorAll(".part-editor").forEach(function (el) {
       el.style.display = el.dataset.part === part ? "" : "none";
     });
@@ -130,15 +164,47 @@
   document.querySelectorAll("button.insert").forEach(function (b) {
     b.addEventListener("click", function () {
       var cm = editors[current];
+      if (cm.getOption("readOnly")) return;
       cm.replaceSelection(b.dataset.snippet);
       cm.focus();
     });
+  });
+  // shared header/footer: editor shows the block read-only
+  function blockSource(uid) {
+    var ta = document.querySelector(".block-src[data-uid='" + uid + "']");
+    return ta ? ta.value : "";
+  }
+  function applyShared(sel, initial) {
+    var part = sel.dataset.part, cm = editors[part], opt = sel.selectedOptions[0];
+    var box = sel.parentNode, shared = !!sel.value;
+    if (shared) {
+      if (!cm.getOption("readOnly")) own[part] = cm.getValue();
+      cm.setValue(blockSource(sel.value));
+    } else if (cm.getOption("readOnly")) {
+      cm.setValue(own[part] || "");
+    }
+    cm.setOption("readOnly", shared);
+    cm.getWrapperElement().parentNode.classList.toggle("CodeMirror-readonly", shared);
+    var link = box.querySelector(".edit-shared");
+    link.style.display = shared ? "" : "none";
+    if (shared) link.href = opt.dataset.url + "/designer";
+    var make = box.querySelector(".make-shared");
+    if (make) make.style.display = shared ? "none" : "";
+    if (!initial) schedule();
+  }
+  document.querySelectorAll("select.shared").forEach(function (sel) {
+    sel.addEventListener("change", function () { applyShared(sel, false); });
+    applyShared(sel, true);
   });
   document.getElementById("preview-batch").addEventListener("change", preview);
   form.addEventListener("submit", function () {
     Object.keys(editors).forEach(function (k) { editors[k].save(); });
   });
-  show("body");
+  try {
+    var saved = sessionStorage.getItem("designer-tab");
+    if (saved && editors[saved]) current = saved;
+  } catch (e) {}
+  show(current);
   preview();
 })();
 </script>

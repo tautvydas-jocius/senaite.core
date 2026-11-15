@@ -4,6 +4,7 @@
   <object name="SamplingPlan" meta_type="Dexterity FTI" />
  <object name="CertificateTemplates" meta_type="Dexterity FTI" />
  <object name="CertificateTemplate" meta_type="Dexterity FTI" />
+ <object name="CertificateBlock" meta_type="Dexterity FTI" />
  <object name="BatchCertificate" meta_type="Dexterity FTI" />
  <object name="Batch" meta_type="Factory-based Type Information with dynamic views" />
 </object>

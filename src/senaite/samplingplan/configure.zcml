@@ -58,6 +58,12 @@
       class=".cert_designer.CertificateDesignerView"
       permission="zope2.View"
       layer=".interfaces.ISamplingPlanLayer" />
+  <browser:page
+      for=".cert_content.ICertificateBlock"
+      name="designer"
+      class=".cert_designer.CertificateDesignerView"
+      permission="zope2.View"
+      layer=".interfaces.ISamplingPlanLayer" />
   <browser:resourceDirectory
       name="senaite.samplingplan.static"
       directory="static" />

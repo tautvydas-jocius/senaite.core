@@ -39,6 +39,14 @@ class IBatchCertificate(Interface):
     """Marker for an issued certificate (lives inside a Batch)"""
 
 
+class ICertificateBlock(Interface):
+    """Marker for a shared header/footer used by several templates"""
+
+
+# template part -> attribute holding the UID of the shared block it uses
+SHARED_PARTS = {"header": "header_block", "footer": "footer_block"}
+
+
 MODE_VOCABULARY = SimpleVocabulary(
     [SimpleTerm(k, k, t) for k, t in MODES])
 CONDITION_VOCABULARY = SimpleVocabulary(
@@ -136,7 +144,8 @@ class ICertificateTemplateSchema(model.Schema):
 
     # Header/body/footer/css are edited in the Designer (code editor with
     # live preview), not in this form
-    directives.omitted("header", "body", "footer", "css")
+    directives.omitted("header", "body", "footer", "css",
+                       "header_block", "footer_block")
 
     title = schema.TextLine(title=_(u"Name"), required=True)
     description = schema.Text(title=_(u"Description"), required=False)
@@ -181,6 +190,9 @@ class ICertificateTemplateSchema(model.Schema):
         title=_(u"Footer (HTML page template)"), default=DEFAULT_FOOTER,
         description=_(u"Repeated on every page"), required=False)
     css = schema.Text(title=_(u"CSS"), default=DEFAULT_CSS, required=False)
+    # UID of a shared CertificateBlock; empty = use own header/footer
+    header_block = schema.TextLine(title=_(u"Shared header"), required=False)
+    footer_block = schema.TextLine(title=_(u"Shared footer"), required=False)
 
     directives.widget("rules", DataGridWidgetFactory, allow_insert=False,
                       allow_delete=True, allow_reorder=True, auto_append=True)
@@ -234,6 +246,46 @@ class CertificateTemplate(Container):
                  "tests": service_keywords(row.get("tests")),
                  "value": row.get("value")}
                 for row in getattr(self, "conditions", None) or []]
+
+    @security.protected(permissions.View)
+    def getBlock(self, name):
+        """Shared block used for header/footer, None = own part"""
+        uid = getattr(self, SHARED_PARTS.get(name, ""), None)
+        return uid and api.get_object(uid, default=None) or None
+
+    @security.protected(permissions.View)
+    def getPart(self, name):
+        """Header/body/footer/css source, shared block wins over own part"""
+        block = self.getBlock(name)
+        source = block.html if block is not None else getattr(self, name, u"")
+        return api.safe_unicode(source or u"")
+
+
+class ICertificateBlockSchema(model.Schema):
+    """Shared header or footer"""
+    directives.omitted("html")
+    title = schema.TextLine(title=_(u"Name"), required=True)
+    description = schema.Text(title=_(u"Description"), required=False)
+    html = schema.Text(title=_(u"HTML page template"), default=DEFAULT_HEADER,
+                       required=False)
+
+
+@implementer(ICertificateBlock, ICertificateBlockSchema, IDeactivable,
+             IAuditable)
+class CertificateBlock(Item):
+    """Header/footer shared by templates. Edited in the Designer; changes
+    reach every template using it (issued certificates keep their HTML)"""
+    _catalogs = [SETUP_CATALOG]
+
+    # lets the designer preview a block through build_data()
+    def getRawClient(self):
+        return ""
+
+    def getRules(self):
+        return []
+
+    def getConditions(self):
+        return []
 
 
 class IBatchCertificateSchema(model.Schema):

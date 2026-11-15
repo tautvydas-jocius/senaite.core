@@ -29,6 +29,7 @@
   <!-- If filtering, what's allowed -->
   <property name="allowed_content_types">
     <element value="CertificateTemplate" />
+    <element value="CertificateBlock" />
   </property>
 
   <property name="allow_discussion">False</property>

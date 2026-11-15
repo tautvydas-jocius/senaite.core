@@ -89,7 +89,7 @@ class BatchCertificatesView(BrowserView):
         """Form value (edited) or the template default"""
         if name in self.request.form:
             return api.safe_unicode(self.request.form[name])
-        return api.safe_unicode(getattr(self.cert_template, name, u"") or u"")
+        return self.cert_template.getPart(name)
 
     def get_parts(self):
         return dict((name, self.part(name)) for name in PARTS)
@@ -163,19 +163,25 @@ class CertificateTemplatesView(ListingView):
         super(CertificateTemplatesView, self).__init__(context, request)
         self.catalog = SETUP_CATALOG
         self.contentFilter = {
-            "portal_type": "CertificateTemplate",
+            "portal_type": ["CertificateTemplate", "CertificateBlock"],
             "sort_on": "sortable_title",
             "path": {"query": api.get_path(context), "level": 0},
         }
-        self.context_actions = {
-            _(u"Add"): {"url": "++add++CertificateTemplate",
-                        "permission": AddPortalContent,
-                        "icon": "senaite_theme/icon/plus"}}
+        self.context_actions = collections.OrderedDict((
+            (_(u"Add template"), {"url": "++add++CertificateTemplate",
+                                  "permission": AddPortalContent,
+                                  "icon": "senaite_theme/icon/plus"}),
+            (_(u"Add shared header/footer"), {
+                "url": "++add++CertificateBlock",
+                "permission": AddPortalContent,
+                "icon": "senaite_theme/icon/plus"}),
+        ))
         self.title = self.context.translate(_(u"Certificate Templates"))
         self.icon = api.get_icon("ARReport", html_tag=False)
         self.columns = collections.OrderedDict((
             ("Title", {"title": _(u"Certificate Template"),
                        "index": "sortable_title"}),
+            ("Kind", {"title": _(u"Kind"), "toggle": True}),
             ("Description", {"title": _(u"Description"), "toggle": True}),
             ("Client", {"title": _(u"Client"), "toggle": True}),
         ))
@@ -196,4 +202,7 @@ class CertificateTemplatesView(ListingView):
         client = obj.getRawClient()
         client = client and api.get_object(client, default=None)
         item["Client"] = client and api.get_title(client) or ""
+        item["Kind"] = _(u"Shared header/footer") \
+            if api.get_portal_type(obj) == "CertificateBlock" \
+            else _(u"Template")
         return item
