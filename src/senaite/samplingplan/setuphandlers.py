@@ -13,6 +13,13 @@ def post_install(context):
         ("certificatetemplates", "Certificate Templates",
          "CertificateTemplates"),
     ])
+    # top-level Analyses worklist, placed after Samples in the navigation
+    portal = api.get_portal()
+    add_dexterity_items(portal, [("analyses", "Analyses", "AnalysesFolder")])
+    if "samples" in portal.objectIds():
+        portal.moveObjectToPosition(
+            "analyses", portal.getObjectPosition("samples") + 1)
+        portal.plone_utils.reindexOnReorder(portal)
     fti = api.get_tool("portal_types").get("Batch")
     if "BatchCertificate" not in fti.allowed_content_types:
         permanently_allow_type_for("Batch", "BatchCertificate")

@@ -64,6 +64,20 @@
       class=".cert_designer.CertificateDesignerView"
       permission="zope2.View"
       layer=".interfaces.ISamplingPlanLayer" />
+  <!-- Analyses worklist -->
+  <browser:page
+      for=".worklist.IAnalysesFolder"
+      name="view"
+      class=".worklist.AnalysesWorklistView"
+      permission="zope2.View"
+      layer=".interfaces.ISamplingPlanLayer" />
+  <browser:page
+      for=".worklist.IAnalysesFolder"
+      name="assign_analyst"
+      class=".worklist.AssignAnalystView"
+      permission="zope2.View"
+      layer=".interfaces.ISamplingPlanLayer" />
+
   <browser:resourceDirectory
       name="senaite.samplingplan.static"
       directory="static" />
