@@ -13,6 +13,7 @@ from bika.lims.api.analysis import is_out_of_range
 from bika.lims.workflow import getTransitionDate
 from cgi import escape
 from Products.PageTemplates.ZopePageTemplate import ZopePageTemplate
+from senaite.samplingplan.cert_content import get_images
 from senaite.samplingplan.cert_rules import CONFORMS
 from senaite.samplingplan.cert_rules import NOT_CONFORMS
 from senaite.samplingplan.cert_rules import apply_rule
@@ -213,6 +214,7 @@ def build_data(batch, template, sample_uids=None, certificate=None):
         "rejected_samples": [rejected_data(r) for r in rejected]
         if getattr(template, "list_rejected", True) else [],
         "results_table": results_table(samples),
+        "images": get_images(),
         "conclusion": conclusion,
         "conditions": conditions,
         "can_issue": bool(samples) and all(ok for _, ok, _ in conditions),

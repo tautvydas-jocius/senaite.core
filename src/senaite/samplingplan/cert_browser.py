@@ -163,7 +163,8 @@ class CertificateTemplatesView(ListingView):
         super(CertificateTemplatesView, self).__init__(context, request)
         self.catalog = SETUP_CATALOG
         self.contentFilter = {
-            "portal_type": ["CertificateTemplate", "CertificateBlock"],
+            "portal_type": ["CertificateTemplate", "CertificateBlock",
+                            "CertificateImage"],
             "sort_on": "sortable_title",
             "path": {"query": api.get_path(context), "level": 0},
         }
@@ -175,6 +176,9 @@ class CertificateTemplatesView(ListingView):
                 "url": "++add++CertificateBlock",
                 "permission": AddPortalContent,
                 "icon": "senaite_theme/icon/plus"}),
+            (_(u"Add image"), {"url": "++add++CertificateImage",
+                               "permission": AddPortalContent,
+                               "icon": "senaite_theme/icon/plus"}),
         ))
         self.title = self.context.translate(_(u"Certificate Templates"))
         self.icon = api.get_icon("ARReport", html_tag=False)
@@ -199,10 +203,15 @@ class CertificateTemplatesView(ListingView):
         obj = api.get_object(obj)
         item["replace"]["Title"] = get_link(
             api.get_url(obj) + "/designer", api.get_title(obj))
-        client = obj.getRawClient()
+        client = getattr(obj, "getRawClient", lambda: "")()
         client = client and api.get_object(client, default=None)
         item["Client"] = client and api.get_title(client) or ""
-        item["Kind"] = _(u"Shared header/footer") \
-            if api.get_portal_type(obj) == "CertificateBlock" \
-            else _(u"Template")
+        kind = api.get_portal_type(obj)
+        item["Kind"] = {"CertificateBlock": _(u"Shared header/footer"),
+                        "CertificateImage": _(u"Image")}.get(
+                            kind, _(u"Template"))
+        if kind == "CertificateImage":
+            item["replace"]["Title"] = get_link(
+                api.get_url(obj), api.get_title(obj))
+            item["Description"] = u"${images/%s}" % obj.key
         return item

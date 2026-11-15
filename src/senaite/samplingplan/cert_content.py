@@ -1,4 +1,7 @@
 # -*- coding: utf-8 -*-
+import base64
+import re
+
 from AccessControl import ClassSecurityInfo
 from bika.lims import api
 from bika.lims.interfaces import IAuditable
@@ -7,6 +10,7 @@ from bika.lims.interfaces import IDoNotSupportSnapshots
 from plone.autoform import directives
 from plone.dexterity.content import Item
 from plone.namedfile.field import NamedBlobFile
+from plone.namedfile.field import NamedBlobImage
 from plone.supermodel import model
 from Products.CMFCore import permissions
 from senaite.core.catalog import CLIENT_CATALOG
@@ -41,6 +45,10 @@ class IBatchCertificate(Interface):
 
 class ICertificateBlock(Interface):
     """Marker for a shared header/footer used by several templates"""
+
+
+class ICertificateImage(Interface):
+    """Marker for an image (logo, stamp) usable in certificate templates"""
 
 
 # template part -> attribute holding the UID of the shared block it uses
@@ -286,6 +294,43 @@ class CertificateBlock(Item):
 
     def getConditions(self):
         return []
+
+
+class ICertificateImageSchema(model.Schema):
+    """Logo / picture for certificates"""
+    title = schema.TextLine(title=_(u"Name"), required=True)
+    key = schema.ASCIILine(
+        title=_(u"Placeholder name"),
+        description=_(u"Letters, digits and _ only. Use in templates as "
+                      u"<img src=\"${images/NAME}\"/>"),
+        constraint=re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$").match,
+        required=True)
+    image = NamedBlobImage(title=_(u"Image"), required=True)
+
+
+@implementer(ICertificateImage, ICertificateImageSchema, IDeactivable,
+             IAuditable)
+class CertificateImage(Item):
+    """Embedded into certificates as a data: URI, so the PDF renderer and
+    the preview need no access to the site and issued certificates keep
+    their own copy"""
+    _catalogs = [SETUP_CATALOG]
+
+    def data_uri(self):
+        img = getattr(self, "image", None)
+        if img is None or not img.data:
+            return u""
+        return u"data:{};base64,{}".format(
+            img.contentType or "image/png", base64.b64encode(img.data))
+
+
+def get_images():
+    """{key: data URI} of the active certificate images"""
+    brains = api.search({"portal_type": "CertificateImage",
+                         "is_active": True}, SETUP_CATALOG)
+    # ponytail: duplicate keys -> last one wins; add a validator if it bites
+    return dict((obj.key, obj.data_uri()) for obj in
+                (api.get_object(b) for b in brains) if obj.key)
 
 
 class IBatchCertificateSchema(model.Schema):

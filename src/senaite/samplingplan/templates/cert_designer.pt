@@ -79,6 +79,14 @@
                   tal:attributes="data-snippet python:item[1]; title python:item[1]"
                   tal:content="python:item[0]"/>
         </tal:g>
+        <h6>Images</h6>
+        <button type="button" class="btn btn-light border insert"
+                tal:repeat="img view/images"
+                tal:attributes="data-snippet python:img[1]; title python:img[1]"
+                tal:content="python:img[0]"/>
+        <a target="_blank" class="small"
+           tal:attributes="href string:${context/aq_parent/absolute_url}/++add++CertificateImage">
+          Upload image (opens new tab, reload here after)</a>
         <h6>Single test result (inside samples loop)</h6>
         <button type="button" class="btn btn-light border insert"
                 tal:repeat="kw view/keywords"

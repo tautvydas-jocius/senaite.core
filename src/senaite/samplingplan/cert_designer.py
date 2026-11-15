@@ -205,6 +205,19 @@ class CertificateDesignerView(BrowserView):
             out.append(batch)
         return out
 
+    def images(self):
+        """[(label, snippet)] for the uploaded certificate images"""
+        brains = api.search({"portal_type": "CertificateImage",
+                             "is_active": True, "sort_on": "sortable_title"},
+                            SETUP_CATALOG)
+        out = []
+        for brain in brains:
+            obj = api.get_object(brain)
+            out.append((api.get_title(obj),
+                        u'<img src="${images/%s}" style="height:15mm"/>'
+                        % obj.key))
+        return out
+
     def keywords(self, batch=None):
         """Test keywords used in the preview batch (per-test placeholders)"""
         batch = batch or (self.get_batches() or [None])[0]

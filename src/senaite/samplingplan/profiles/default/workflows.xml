@@ -16,6 +16,9 @@
     <type type_id="CertificateBlock">
       <bound-workflow workflow_id="senaite_deactivable_type_workflow"/>
     </type>
+    <type type_id="CertificateImage">
+      <bound-workflow workflow_id="senaite_deactivable_type_workflow"/>
+    </type>
     <!-- no workflow: permissions acquired from the batch -->
     <type type_id="BatchCertificate"/>
   </bindings>
