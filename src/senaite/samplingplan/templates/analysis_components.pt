@@ -22,7 +22,8 @@
     Sample: <a tal:define="s view/sample" tal:attributes="href s/absolute_url"
                tal:content="python:s.getId()"/> ·
     Status: <span tal:content="python:context.portal_workflow.getInfoFor(context, 'review_state')"/>
-    <tal:f condition="view/is_frozen">· Limits frozen at submission</tal:f>
+    · Limits: <tal:f condition="view/is_frozen">frozen at submission</tal:f>
+    <tal:f condition="not:view/is_frozen">dynamic specification of the sample</tal:f>
   </p>
   <form method="post" tal:attributes="action string:${context/absolute_url}/components">
     <input type="hidden" name="_authenticator" tal:attributes="value context/@@authenticator/token"/>
@@ -39,8 +40,7 @@
                                    readonly python:not edit and 'readonly' or None"/>
           </td>
           <td tal:content="c/unit"/>
-          <td><span tal:content="c/limit"/>
-            <small class="text-muted" tal:condition="python:c['limit'] and c['source'] == 'specification'">(product spec)</small></td>
+          <td tal:content="c/limit"/>
           <td class="comp-state"
               tal:attributes="class python:'comp-state ' + {True: 'comp-ok', False: 'comp-fail'}.get(c['ok'], '')"
               tal:content="python:{True: 'Pass', False: 'Fail'}.get(c['ok'], '')"/>

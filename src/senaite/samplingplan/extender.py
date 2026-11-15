@@ -4,7 +4,6 @@ from archetypes.schemaextender.interfaces import ISchemaExtender
 from bika.lims.browser.fields import UIDReferenceField
 from bika.lims.interfaces import IAnalysisRequest
 from bika.lims.interfaces import IAnalysisService
-from bika.lims.interfaces import IAnalysisSpec
 from bika.lims.interfaces import IBatch
 from Products.Archetypes.Field import TextField
 from Products.Archetypes.Widget import StringWidget
@@ -19,7 +18,6 @@ from zope.interface import implements
 
 FIELD_NAME = "SamplingPlan"
 COMPONENTS_FIELD = "ComponentLimits"
-SPEC_COMPONENTS_FIELD = "ComponentSpecs"
 
 
 class ExtUIDReferenceField(ExtensionField, UIDReferenceField):
@@ -141,10 +139,3 @@ class ServiceComponentsExtender(object):
 
     def getFields(self):
         return self.fields
-
-
-class SpecComponentsExtender(ServiceComponentsExtender):
-    """Per-product component limit overrides of a specification"""
-    adapts(IAnalysisSpec)
-
-    fields = [json_field(SPEC_COMPONENTS_FIELD, _(u"Component limits"))]

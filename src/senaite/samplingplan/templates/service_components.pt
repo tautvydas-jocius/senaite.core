@@ -8,8 +8,9 @@
   <p class="text-muted">
     Components are the test's interim fields (Method tab). Give a component a
     role to enter it in the Components form; system suitability failures
-    block submission. Limits are defaults; specifications can override them
-    per product.
+    block submission. Limits come from the sample's dynamic specification:
+    add a row with the keyword shown here (Edit rows tab of the dynamic
+    specification).
   </p>
   <div class="alert alert-info" tal:condition="not:rows">
     This test has no interim fields yet. Add them (or a calculation with
@@ -19,7 +20,7 @@
         tal:attributes="action string:${context/absolute_url}/components">
     <input type="hidden" name="_authenticator" tal:attributes="value context/@@authenticator/token"/>
     <table class="table table-sm">
-      <tr><th>Component</th><th>Keyword</th><th>Unit</th><th>Role</th><th>Min</th><th>Max</th></tr>
+      <tr><th>Component</th><th>Keyword</th><th>Unit</th><th>Role</th><th>Specification keyword</th></tr>
       <tr tal:repeat="r rows">
         <td tal:content="r/title"/>
         <td><code tal:content="r/keyword"/></td>
@@ -30,10 +31,7 @@
                   tal:attributes="value python:role[0]; selected python:role[0] == r['role'] or None"
                   tal:content="python:role[1]"/>
         </select></td>
-        <td><input type="text" class="form-control form-control-sm" size="6"
-                   tal:attributes="name string:min_${r/keyword}; value r/min"/></td>
-        <td><input type="text" class="form-control form-control-sm" size="6"
-                   tal:attributes="name string:max_${r/keyword}; value r/max"/></td>
+        <td><code tal:condition="r/role" tal:content="r/spec_keyword"/></td>
       </tr>
     </table>
     <button type="submit" name="save" value="1" class="btn btn-primary" tal:condition="edit">Save</button>

@@ -2,13 +2,15 @@
 """Test components: several values inside one test.
 
 Values live in the core interim fields of the analysis (audited, used by the
-test's calculation for the final result). This module adds roles and limits:
-defaults on the test (AnalysisService), per-product overrides on the
-specification (AnalysisSpec), frozen on the analysis when it is submitted.
+test's calculation for the final result). The test (AnalysisService) gives
+each component a role; limits are rows of the sample's dynamic specification
+with keyword TEST.COMPONENT, matched by the core DynamicResultsRange logic;
+the analysis freezes them when it is submitted.
 """
 import json
 
 from bika.lims import api
+from bika.lims.adapters.dynamicresultsrange import DynamicResultsRange
 from bika.lims.interfaces import IGuardAdapter
 from plone.protect import CheckAuthenticator
 from Products.CMFCore.permissions import ModifyPortalContent
@@ -20,10 +22,10 @@ from senaite.samplingplan import _
 from senaite.samplingplan.component_rules import ROLES
 from senaite.samplingplan.component_rules import check
 from senaite.samplingplan.component_rules import limit_text
+from senaite.samplingplan.component_rules import component_keyword
 from senaite.samplingplan.component_rules import merge_limits
 from senaite.samplingplan.component_rules import status
 from senaite.samplingplan.extender import COMPONENTS_FIELD
-from senaite.samplingplan.extender import SPEC_COMPONENTS_FIELD
 from zope.event import notify
 from zope.interface import implementer
 from zope.lifecycleevent import ObjectModifiedEvent
@@ -65,18 +67,55 @@ def service_interims(service):
     return out
 
 
+def component_roles(service):
+    """{component: role} set on the test"""
+    data = load_json(service, COMPONENTS_FIELD)
+    # older entries were dicts with role + limits
+    return dict((k, v.get("role") if isinstance(v, dict) else v)
+                for k, v in data.items())
+
+
+def spec_ranges(analysis, components):
+    """{component: results range} from the sample's dynamic specification,
+    using the core row matching (columns like SamplePoint, most specific
+    row wins)"""
+    adapter = DynamicResultsRange(analysis)
+    dynamic = adapter.dynamicspec
+    if dynamic is None:
+        return {}
+    by_keyword = dynamic.get_by_keyword()  # parses the Excel once
+    # same rule as the core match(), minus the Keyword column (component
+    # rows carry TEST.COMPONENT, not the analysis keyword)
+    data = dict((k, v) for k, v in adapter.get_match_data().items()
+                if k != "Keyword")
+
+    def match(row):
+        for key, value in data.items():
+            cell = row.get(key)
+            if (cell or cell == 0) and cell != value:
+                return False
+        return True
+
+    out = {}
+    for comp in components:
+        rows = filter(match, by_keyword.get(
+            component_keyword(analysis.getKeyword(), comp)) or [])
+        if rows:
+            row = sorted(rows, cmp=adapter.cmp_specs)[0]
+            out[comp] = dict((k, row.get(k)) for k in ("min", "max")
+                             if api.is_floatable(row.get(k)))
+    return out
+
+
 def resolve_limits(analysis):
-    """Limits that apply to this analysis now (test + specification)"""
+    """Limits that apply to this analysis now"""
     service = analysis.getAnalysisService()
     if service is None:
         return {}
-    overrides = {}
-    sample = analysis.getRequest()
-    spec = sample.getSpecification() if sample else None
-    if spec is not None:
-        overrides = load_json(spec, SPEC_COMPONENTS_FIELD).get(
-            analysis.getKeyword(), {})
-    return merge_limits(load_json(service, COMPONENTS_FIELD), overrides)
+    roles = component_roles(service)
+    if not roles:
+        return {}
+    return merge_limits(roles, spec_ranges(analysis, roles.keys()))
 
 
 def get_limits(analysis):
@@ -101,7 +140,6 @@ def get_components(analysis):
             "value": value,
             "min": cfg["min"], "max": cfg["max"],
             "limit": limit_text(cfg["min"], cfg["max"]),
-            "source": cfg.get("source", u"test"),
             "ok": check(value, cfg["min"], cfg["max"]),
         })
     return out
@@ -238,16 +276,13 @@ class ServiceComponentsView(BrowserView):
                                              self.context)
 
     def rows(self):
-        current = load_json(self.context, COMPONENTS_FIELD)
-        out = []
-        for interim in service_interims(self.context):
-            cfg = current.get(interim["keyword"], {})
-            out.append({"keyword": interim["keyword"],
-                        "title": interim.get("title") or u"",
-                        "unit": interim.get("unit") or u"",
-                        "role": cfg.get("role", u""),
-                        "min": cfg.get("min", u""), "max": cfg.get("max", u"")})
-        return out
+        roles = component_roles(self.context)
+        kw = self.context.getKeyword()
+        return [{"keyword": i["keyword"], "title": i.get("title") or u"",
+                 "unit": i.get("unit") or u"",
+                 "role": roles.get(i["keyword"], u""),
+                 "spec_keyword": component_keyword(kw, i["keyword"])}
+                for i in service_interims(self.context)]
 
     def save(self):
         form, data = self.request.form, {}
@@ -256,9 +291,7 @@ class ServiceComponentsView(BrowserView):
             kw = row["keyword"]
             role = form.get("role_" + kw, u"")
             if role:
-                data[kw] = {"role": role,
-                            "min": form.get("min_" + kw, u"").strip(),
-                            "max": form.get("max_" + kw, u"").strip()}
+                data[kw] = role
                 keywords.append(kw)
         # components are entered in the Components form: hide them from the
         # results table row so it stays narrow
@@ -272,57 +305,3 @@ class ServiceComponentsView(BrowserView):
         if changed:
             self.context.setInterimFields(interims)
         save_json(self.context, COMPONENTS_FIELD, data)
-
-
-class SpecComponentsView(BrowserView):
-    """Components tab of a specification: per-product limit overrides"""
-    template = ViewPageTemplateFile("templates/spec_components.pt")
-
-    def __call__(self):
-        if self.request.form.get("save"):
-            CheckAuthenticator(self.request)
-            if not api.security.check_permission(ModifyPortalContent,
-                                                 self.context):
-                raise api.APIError("Not allowed")
-            self.save()
-            api.get_tool("plone_utils").addPortalMessage(_(u"Saved"))
-            return self.request.response.redirect(
-                api.get_url(self.context) + "/components")
-        return self.template()
-
-    def rows(self):
-        """One row per component with limits of the tests in this spec"""
-        current = load_json(self.context, SPEC_COMPONENTS_FIELD)
-        out = []
-        for rr in self.context.getResultsRange():
-            service = api.get_object(rr.get("uid") or "", default=None)
-            if service is None:
-                continue
-            kw = service.getKeyword()
-            interims = dict((i["keyword"], i) for i in service_interims(service))
-            for comp, cfg in sorted(load_json(service,
-                                              COMPONENTS_FIELD).items()):
-                if cfg.get("role") == "raw" and not (cfg.get("min") or
-                                                    cfg.get("max")):
-                    continue
-                override = current.get(kw, {}).get(comp, {})
-                out.append({
-                    "service": api.get_title(service), "skw": kw,
-                    "keyword": comp,
-                    "title": interims.get(comp, {}).get("title") or comp,
-                    "role": dict(ROLES).get(cfg.get("role"), u""),
-                    "default": limit_text(cfg.get("min"), cfg.get("max")),
-                    "min": override.get("min", u""),
-                    "max": override.get("max", u"")})
-        return out
-
-    def save(self):
-        form, data = self.request.form, {}
-        for row in self.rows():
-            key = u"{}__{}".format(row["skw"], row["keyword"])
-            low = form.get("min_" + key, u"").strip()
-            high = form.get("max_" + key, u"").strip()
-            if low or high:
-                data.setdefault(row["skw"], {})[row["keyword"]] = {
-                    "min": low, "max": high}
-        save_json(self.context, SPEC_COMPONENTS_FIELD, data)

@@ -6,8 +6,9 @@ A component is an interim field of a test with a role:
   sst      - system suitability, blocks result submission when failing
   raw      - raw data (areas, weights), usually without limits
   reported - additional reported value
-Limits come from the test (defaults) and can be overridden per product in
-the specification; analyses freeze the limits used when they are submitted.
+The role is set on the test. Limits are rows of the sample's dynamic
+specification with the keyword TEST.COMPONENT (matched like any other row,
+e.g. per sample point); analyses freeze the limits when they are submitted.
 """
 
 ROLES = (
@@ -25,24 +26,24 @@ def to_float(value):
         return None
 
 
-def merge_limits(service_limits, spec_overrides):
-    """Test defaults + specification overrides (non-empty min/max win)
+def component_keyword(test_keyword, component):
+    """Keyword of a component row in a dynamic specification"""
+    return u"{}.{}".format(test_keyword, component)
 
-    :param service_limits: {component: {"role", "min", "max"}}
-    :param spec_overrides: {component: {"min", "max"}}
+
+def merge_limits(roles, ranges):
+    """Components with their role and the limits from the specification
+
+    :param roles: {component: role} from the test
+    :param ranges: {component: {"min", "max", ...}} from the dynamic spec
     """
     out = {}
-    for key, cfg in (service_limits or {}).items():
-        if (cfg.get("role") or "") not in ROLE_KEYS:
+    for key, role in (roles or {}).items():
+        if role not in ROLE_KEYS:
             continue
-        merged = {"role": cfg["role"], "min": cfg.get("min") or u"",
-                  "max": cfg.get("max") or u"", "source": u"test"}
-        override = (spec_overrides or {}).get(key) or {}
-        for bound in ("min", "max"):
-            if (override.get(bound) or u"") != u"":
-                merged[bound] = override[bound]
-                merged["source"] = u"specification"
-        out[key] = merged
+        rr = (ranges or {}).get(key) or {}
+        out[key] = {"role": role, "min": rr.get("min") or u"",
+                    "max": rr.get("max") or u""}
     return out
 
 
@@ -87,14 +88,12 @@ def status(components, roles=None):
 
 
 if __name__ == "__main__":
-    svc = {"RSD": {"role": "sst", "max": "2.0"},
-           "RES": {"role": "sst", "min": "2.0"},
-           "AREA": {"role": "raw"},
-           "X": {"role": ""}}
-    lim = merge_limits(svc, {"RSD": {"max": "1.0"}, "RES": {"min": ""}})
+    lim = merge_limits({"RSD": "sst", "RES": "sst", "AREA": "raw", "X": ""},
+                       {"RSD": {"max": "1.0"}, "RES": {"min": "2.0"}})
     assert sorted(lim) == ["AREA", "RES", "RSD"], lim
-    assert lim["RSD"]["max"] == "1.0" and lim["RSD"]["source"] == "specification"
-    assert lim["RES"]["min"] == "2.0" and lim["RES"]["source"] == "test"
+    assert lim["RSD"]["max"] == "1.0" and lim["RSD"]["min"] == u""
+    assert lim["AREA"] == {"role": "raw", "min": u"", "max": u""}
+    assert component_keyword("ASSAY", "RSD") == u"ASSAY.RSD"
     assert check("1.5", "", "2.0") is True
     assert check("2.0", "", "2.0") is True
     assert check("2.1", "", "2.0") is False
