@@ -79,7 +79,6 @@ CONDITION_KINDS = (
     ("verified", u"Tests must be verified"),
     ("min_in_spec", u"Minimum number of results within specification"),
     ("no_oos", u"No result out of specification"),
-    ("components_ok", u"All test components within limits"),
 )
 
 
@@ -121,11 +120,6 @@ def check_conditions(analyses, conditions=()):
             oos = [a["keyword"] for a in scope if a.get("in_spec") is False]
             out.append((u"No result out of specification ({})".format(
                 scope_label), not oos, names(oos)))
-        elif kind == "components_ok":
-            bad = [a["keyword"] for a in scope
-                   if a.get("components_status") in (u"fail", u"pending")]
-            out.append((u"All components within limits ({})".format(
-                scope_label), not bad, names(bad)))
     return out
 
 
@@ -166,7 +160,4 @@ if __name__ == "__main__":
     res = check_conditions(an[:1], rows)
     assert all(ok for _, ok, _ in res), res
     assert check_conditions([], [])[0][1] is True
-    an[0]["components_status"] = u"fail"
-    res = check_conditions(an, [{"kind": "components_ok", "tests": []}])
-    assert res[1][1] is False and res[1][2] == u"Assay", res
     print("cert_rules: all checks passed")

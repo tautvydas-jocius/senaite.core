@@ -3,12 +3,8 @@ from archetypes.schemaextender.interfaces import IBrowserLayerAwareExtender
 from archetypes.schemaextender.interfaces import ISchemaExtender
 from bika.lims.browser.fields import UIDReferenceField
 from bika.lims.interfaces import IAnalysisRequest
-from bika.lims.interfaces import IAnalysisService
-from bika.lims.interfaces import IAnalysisSpec
 from bika.lims.interfaces import IBatch
-from Products.Archetypes.Field import TextField
 from Products.Archetypes.Widget import StringWidget
-from Products.Archetypes.Widget import TextAreaWidget
 from Products.CMFCore import permissions
 from senaite.core.browser.widgets.referencewidget import ReferenceWidget
 from senaite.core.catalog import SETUP_CATALOG
@@ -18,8 +14,6 @@ from zope.component import adapts
 from zope.interface import implements
 
 FIELD_NAME = "SamplingPlan"
-COMPONENTS_FIELD = "ComponentLimits"
-SPEC_COMPONENTS_FIELD = "ComponentSpecs"
 
 
 class ExtUIDReferenceField(ExtensionField, UIDReferenceField):
@@ -112,39 +106,3 @@ class SampleSchemaExtender(object):
 
     def getFields(self):
         return self.fields
-
-
-class ExtTextField(ExtensionField, TextField):
-    """Text field usable with archetypes.schemaextender"""
-
-
-def json_field(name, label):
-    """Hidden JSON text field, edited in the Components tab. Being a schema
-    field, changes show up in the audit log"""
-    return ExtTextField(
-        name, required=False, default=u"",
-        read_permission=permissions.View,
-        write_permission=permissions.ModifyPortalContent,
-        widget=TextAreaWidget(label=label, visible=False))
-
-
-class ServiceComponentsExtender(object):
-    """Component roles + default limits of a test (keyed by interim keyword).
-    Not layer aware: guards and scripts run without the browser layer."""
-    implements(ISchemaExtender)
-    adapts(IAnalysisService)
-
-    fields = [json_field(COMPONENTS_FIELD, _(u"Components"))]
-
-    def __init__(self, context):
-        self.context = context
-
-    def getFields(self):
-        return self.fields
-
-
-class SpecComponentsExtender(ServiceComponentsExtender):
-    """Per-product component limit overrides of a specification"""
-    adapts(IAnalysisSpec)
-
-    fields = [json_field(SPEC_COMPONENTS_FIELD, _(u"Component limits"))]

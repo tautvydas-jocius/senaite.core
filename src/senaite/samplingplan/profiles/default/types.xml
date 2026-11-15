@@ -8,7 +8,5 @@
  <object name="CertificateImage" meta_type="Dexterity FTI" />
  <object name="AnalysesFolder" meta_type="Dexterity FTI" />
  <object name="BatchCertificate" meta_type="Dexterity FTI" />
- <object name="AnalysisService" meta_type="Factory-based Type Information with dynamic views" />
- <object name="AnalysisSpec" meta_type="Factory-based Type Information with dynamic views" />
  <object name="Batch" meta_type="Factory-based Type Information with dynamic views" />
 </object>

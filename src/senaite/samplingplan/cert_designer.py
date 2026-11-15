@@ -76,15 +76,6 @@ PALETTE = [
         (u"Analyst", u"${a/analyst}"),
         (u"Verified by", u"${a/verifier}"),
         (u"Date verified", u"${a/date_verified}"),
-        (u"Components status (ok/pending/fail)", u"${a/components_status}"),
-        (u"Loop: components of the analysis",
-         u'<table>\n  <tr tal:repeat="c a/components">\n'
-         u'    <td>${c/title}</td><td>${c/value} ${c/unit}</td>'
-         u'<td>${c/limit}</td>\n  </tr>\n</table>'),
-        (u"Loop: reported components only",
-         u'<p tal:repeat="c a/reported_components">'
-         u'${c/title}: ${c/value} ${c/unit}</p>'),
-        (u"One component (replace KEY)", u"${a/component/KEY/value}"),
     ]),
 ]
 
