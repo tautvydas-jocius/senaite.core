@@ -78,6 +78,18 @@
       permission="zope2.View"
       layer=".interfaces.ISamplingPlanLayer" />
 
+  <!-- Analysis Service edit form: 4 tabs, components with auto keyword -->
+  <adapter factory=".service_form.AnalysisServiceFormModifier"
+           name="senaite.samplingplan.serviceform"
+           provides="archetypes.schemaextender.interfaces.ISchemaModifier" />
+  <browser:viewlet
+      name="senaite.samplingplan.componentkeyword"
+      for="bika.lims.interfaces.IAnalysisService"
+      manager="plone.app.layout.viewlets.interfaces.IHtmlHead"
+      class=".service_form.ComponentKeywordViewlet"
+      permission="cmf.ModifyPortalContent"
+      layer=".interfaces.ISamplingPlanLayer" />
+
   <browser:resourceDirectory
       name="senaite.samplingplan.static"
       directory="static" />
