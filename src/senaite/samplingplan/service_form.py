@@ -10,6 +10,8 @@ from archetypes.schemaextender.interfaces import IBrowserLayerAwareExtender
 from archetypes.schemaextender.interfaces import ISchemaModifier
 from bika.lims.interfaces import IAnalysisService
 from plone.app.layout.viewlets import ViewletBase
+from senaite.core.browser.form.adapters.analysisservice import \
+    EditForm as CoreServiceEditForm
 from senaite.samplingplan.interfaces import ISamplingPlanLayer
 from zope.component import adapts
 from zope.interface import implements
@@ -18,8 +20,7 @@ from zope.interface import implements
 LAYOUT = (
     ("General", (
         "title", "Keyword", "description", "Unit", "UnitChoices", "Category",
-        "Department", "Methods", "Method", "Instruments", "Instrument",
-        "Accredited")),
+        "Department", "Accredited")),
     ("Result", (
         "ResultType", "ResultOptions", "ResultOptionsSorting",
         "DefaultResult", "Precision", "InterimFields", "Calculation",
@@ -37,6 +38,8 @@ HIDDEN = (
     "ScientificName", "ShortTitle", "SortKey", "PointOfCapture",
     "ExponentialFormatPrecision", "DetectionLimitSelector",
     "AllowManualDetectionLimit", "DuplicateVariation", "Hidden",
+    # methods/instruments live in the MES; results arrive by integration
+    "Methods", "Method", "Instruments", "Instrument",
 )
 
 LABELS = {
@@ -88,6 +91,15 @@ class AnalysisServiceFormModifier(object):
                 widget.label, widget.description = label, desc
                 schema[name].widget = widget
         return schema
+
+
+class ServiceEditForm(CoreServiceEditForm):
+    """Drops the "No Method selected" warning: methods are kept in the MES"""
+
+    def add_status_message(self, message, level="info", **kw):
+        if message == "No Method selected for this Service":
+            return
+        super(ServiceEditForm, self).add_status_message(message, level, **kw)
 
 
 class ComponentKeywordViewlet(ViewletBase):

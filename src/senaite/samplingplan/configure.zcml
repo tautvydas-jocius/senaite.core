@@ -82,6 +82,10 @@
   <adapter factory=".service_form.AnalysisServiceFormModifier"
            name="senaite.samplingplan.serviceform"
            provides="archetypes.schemaextender.interfaces.ISchemaModifier" />
+  <adapter
+      for="bika.lims.interfaces.IAnalysisService
+           .interfaces.ISamplingPlanLayer"
+      factory=".service_form.ServiceEditForm" />
   <browser:viewlet
       name="senaite.samplingplan.componentkeyword"
       for="bika.lims.interfaces.IAnalysisService"
