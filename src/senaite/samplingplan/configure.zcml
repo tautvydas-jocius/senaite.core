@@ -78,6 +78,12 @@
       permission="zope2.View"
       layer=".interfaces.ISamplingPlanLayer" />
 
+  <!-- Sample inherits the specification of its SKU (Sample Type) -->
+  <subscriber
+      for="bika.lims.interfaces.IAnalysisRequest
+           Products.Archetypes.interfaces.IObjectInitializedEvent"
+      handler=".subscribers.inherit_specification" />
+
   <!-- Analysis Service edit form: 4 tabs, components with auto keyword -->
   <adapter factory=".service_form.AnalysisServiceFormModifier"
            name="senaite.samplingplan.serviceform"

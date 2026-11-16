@@ -2,8 +2,10 @@ from archetypes.schemaextender.field import ExtensionField
 from archetypes.schemaextender.interfaces import IBrowserLayerAwareExtender
 from archetypes.schemaextender.interfaces import ISchemaExtender
 from bika.lims.browser.fields import UIDReferenceField
+from bika.lims.browser.widgets import SelectionWidget
 from bika.lims.interfaces import IAnalysisRequest
 from bika.lims.interfaces import IBatch
+from Products.Archetypes.Field import StringField
 from Products.Archetypes.Widget import StringWidget
 from Products.CMFCore import permissions
 from senaite.core.browser.widgets.referencewidget import ReferenceWidget
@@ -18,6 +20,16 @@ FIELD_NAME = "SamplingPlan"
 
 class ExtUIDReferenceField(ExtensionField, UIDReferenceField):
     """UID reference field usable with archetypes.schemaextender"""
+
+
+class ExtStringField(ExtensionField, StringField):
+    """String field usable with archetypes.schemaextender"""
+
+
+# ponytail: fixed list, make it a setup vocabulary if units grow
+AMOUNT_UNITS = ("", "g", "mg", "kg", "mL", "L", "pcs")
+SAMPLE_VISIBLE = {"add": "edit", "edit": "visible", "view": "visible",
+                  "header_table": "visible"}
 
 
 class BatchPlanField(ExtUIDReferenceField):
@@ -97,6 +109,34 @@ class SampleSchemaExtender(object):
             widget=StringWidget(
                 label=_(u"label_sample_samplingplan", default=u"Sampling Plan"),
                 visible=False,
+            ),
+        ),
+        ExtStringField(
+            "Amount",
+            required=False,
+            validators=("isDecimal",),
+            read_permission=permissions.View,
+            write_permission=permissions.ModifyPortalContent,
+            widget=StringWidget(
+                label=_(u"Amount"),
+                description=_(u"Sample amount taken"),
+                size=8,
+                visible=SAMPLE_VISIBLE,
+                render_own_label=True,
+            ),
+        ),
+        ExtStringField(
+            "AmountUnit",
+            required=False,
+            vocabulary=AMOUNT_UNITS,
+            enforceVocabulary=True,
+            read_permission=permissions.View,
+            write_permission=permissions.ModifyPortalContent,
+            widget=SelectionWidget(
+                label=_(u"Amount unit"),
+                format="select",
+                visible=SAMPLE_VISIBLE,
+                render_own_label=True,
             ),
         ),
     ]

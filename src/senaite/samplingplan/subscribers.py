@@ -112,3 +112,24 @@ def apply_plan(batch, event=None):
         batch.plone_utils.addPortalMessage(
             u"Sampling Plan '{}': created samples {}".format(
                 safe_unicode(api.get_title(plan)), safe_unicode(ids)))
+
+
+def inherit_specification(sample, event=None):
+    """Sample without a specification gets the one of its SKU (Sample Type),
+    when that SKU has exactly one active specification. Covers the add form,
+    sampling plans and samples created through the JSON API.
+    """
+    if sample.getRawSpecification():
+        return
+    sample_type = sample.getRawSampleType()
+    if not sample_type:
+        return
+    brains = api.search({"portal_type": "AnalysisSpec",
+                         "sampletype_uid": sample_type,
+                         "is_active": True}, "senaite_catalog_setup")
+    if len(brains) != 1:
+        if brains:
+            logger.warn("%s: %d active specs for its sample type, none "
+                        "inherited" % (api.get_id(sample), len(brains)))
+        return
+    sample.setSpecification(api.get_object(brains[0]))

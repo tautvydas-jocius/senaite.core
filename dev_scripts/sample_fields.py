@@ -12,7 +12,10 @@ setSite(site)
 newSecurityManager(None, app.acl_users.getUserById("admin").__of__(app.acl_users))
 
 from bika.lims import api
-KEEP = {"DateSampled", "SamplingDate", "DatePreserved", "SampleType", "Specification"}
+KEEP = {"SampleType", "DateSampled", "Amount", "AmountUnit", "Container"}
+from zope.interface import alsoProvides
+from senaite.samplingplan.interfaces import ISamplingPlanLayer
+alsoProvides(app.REQUEST, ISamplingPlanLayer)  # extension fields
 from bika.lims.browser.analysisrequest import AnalysisRequestManageView
 mv = AnalysisRequestManageView(site.clients, app.REQUEST)
 fields = mv.get_fields_with_visibility("edit", "add") + mv.get_fields_with_visibility("hidden", "add")
