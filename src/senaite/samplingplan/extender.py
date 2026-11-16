@@ -1,11 +1,16 @@
+import copy
+
 from archetypes.schemaextender.field import ExtensionField
 from archetypes.schemaextender.interfaces import IBrowserLayerAwareExtender
 from archetypes.schemaextender.interfaces import ISchemaExtender
+from archetypes.schemaextender.interfaces import ISchemaModifier
 from bika.lims.browser.fields import UIDReferenceField
 from bika.lims.browser.widgets import SelectionWidget
 from bika.lims.interfaces import IAnalysisRequest
 from bika.lims.interfaces import IBatch
+from bika.lims.browser.widgets import DateTimeWidget
 from Products.Archetypes.Field import StringField
+from senaite.core.browser.fields.datetime import DateTimeField
 from Products.Archetypes.Widget import StringWidget
 from Products.CMFCore import permissions
 from senaite.core.browser.widgets.referencewidget import ReferenceWidget
@@ -24,6 +29,50 @@ class ExtUIDReferenceField(ExtensionField, UIDReferenceField):
 
 class ExtStringField(ExtensionField, StringField):
     """String field usable with archetypes.schemaextender"""
+
+
+class ReadOnlyDateField(ExtensionField, DateTimeField):
+    """Read-only date shown with the core date widget (header-safe);
+    value comes from `source(instance)`, nothing is stored"""
+
+    def __init__(self, name, source, **kwargs):
+        super(ReadOnlyDateField, self).__init__(name, **kwargs)
+        self.source = source
+
+    def get(self, instance, **kwargs):
+        return self.source(instance)
+
+    def set(self, instance, value, **kwargs):
+        pass
+
+    def checkPermission(self, mode, instance):
+        # header shows edit mode whenever "edit" is allowed
+        if mode in ("w", "edit"):
+            return False
+        return super(ReadOnlyDateField, self).checkPermission(mode, instance)
+
+
+def read_only(field):
+    """Copy of `field` that is never editable (header renders it as view)"""
+    field = copy.copy(field)
+    check = field.checkPermission
+    field.checkPermission = lambda mode, instance: (
+        mode not in ("w", "edit") and check(mode, instance))
+    return field
+
+
+def read_only_date(name, label, description, source):
+    return ReadOnlyDateField(
+        name, source,
+        read_permission=permissions.View,
+        write_permission=permissions.ManagePortal,
+        widget=DateTimeWidget(
+            label=label,
+            description=description,
+            visible={"add": "invisible", "edit": "visible",
+                     "view": "visible", "header_table": "visible"},
+        ),
+    )
 
 
 # ponytail: fixed list, make it a setup vocabulary if units grow
@@ -139,6 +188,12 @@ class SampleSchemaExtender(object):
                 render_own_label=True,
             ),
         ),
+        read_only_date("DateRegistered", _(u"Registered"),
+                       _(u"Date the sample was registered"),
+                       lambda sample: sample.created()),
+        read_only_date("DateCompleted", _(u"Sample completed"),
+                       _(u"Date all results were verified"),
+                       lambda sample: sample.getDateVerified()),
     ]
 
     def __init__(self, context):
@@ -146,3 +201,31 @@ class SampleSchemaExtender(object):
 
     def getFields(self):
         return self.fields
+
+
+class SampleFormModifier(object):
+    """Lab wording on the sample: the Analysis Specification is the Product
+    (one spec per product); Batch is a read-only link in the header (set by
+    the batch / sampling plan, not by hand)."""
+    layer = ISamplingPlanLayer
+    implements(ISchemaModifier, IBrowserLayerAwareExtender)
+    adapts(IAnalysisRequest)
+
+    def __init__(self, context):
+        self.context = context
+
+    def fiddle(self, schema):
+        if "Specification" in schema:
+            widget = copy.copy(schema["Specification"].widget)
+            widget.label = _(u"Product")
+            widget.description = _(
+                u"Product specification; its limits apply to the results")
+            schema["Specification"].widget = widget
+        if "Batch" in schema:
+            # set by the batch / sampling plan, never by hand
+            field = read_only(schema["Batch"])
+            field.widget = copy.copy(field.widget)
+            field.widget.display_template = (
+                "<a href='${url}'>${getId} ${Title}</a>")
+            schema["Batch"] = field
+        return schema

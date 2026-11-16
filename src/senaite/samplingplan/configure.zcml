@@ -15,6 +15,11 @@
            name="senaite.samplingplan.sample"
            provides="archetypes.schemaextender.interfaces.ISchemaExtender" />
 
+  <!-- Sample wording: Specification shown as Product, Batch read-only -->
+  <adapter factory=".extender.SampleFormModifier"
+           name="senaite.samplingplan.sampleform"
+           provides="archetypes.schemaextender.interfaces.ISchemaModifier" />
+
   <!-- Auto-login: BatchPlanField.set schedules it before commit -->
 
   <!-- Plan editor = the sample add form on the plan -->
