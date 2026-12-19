@@ -1,0 +1,73 @@
+<configure
+    xmlns="http://namespaces.zope.org/zope"
+    xmlns:browser="http://namespaces.zope.org/browser"
+    xmlns:five="http://namespaces.zope.org/five"
+    xmlns:genericsetup="http://namespaces.zope.org/genericsetup"
+    i18n_domain="senaite.samplingplan">
+
+  <five:registerPackage package="." initialize=".initialize" />
+
+  <!-- Schema extenders: Batch form field + hidden sample->plan link -->
+  <adapter factory=".extender.BatchSchemaExtender"
+           name="senaite.samplingplan.batch"
+           provides="archetypes.schemaextender.interfaces.ISchemaExtender" />
+  <adapter factory=".extender.SampleSchemaExtender"
+           name="senaite.samplingplan.sample"
+           provides="archetypes.schemaextender.interfaces.ISchemaExtender" />
+
+  <!-- Auto-login: BatchPlanField.set schedules it before commit -->
+
+  <!-- Plan editor = the sample add form on the plan -->
+  <browser:page
+      for=".interfaces.ISamplingPlan"
+      name="ar_add"
+      class=".browser.SamplingPlanEditView"
+      permission="cmf.ModifyPortalContent"
+      layer=".interfaces.ISamplingPlanLayer" />
+  <browser:page
+      for=".interfaces.ISamplingPlan"
+      name="ajax_ar_add"
+      class=".browser.ajaxSamplingPlanView"
+      permission="cmf.ModifyPortalContent"
+      layer=".interfaces.ISamplingPlanLayer" />
+
+  <browser:page
+      for=".interfaces.ISamplingPlans"
+      name="view"
+      class=".browser.SamplingPlansView"
+      permission="zope2.View"
+      layer=".interfaces.ISamplingPlanLayer" />
+
+  <!-- Batch certificates -->
+  <browser:page
+      for="bika.lims.interfaces.IBatch"
+      name="certificates"
+      class=".cert_browser.BatchCertificatesView"
+      permission="zope2.View"
+      layer=".interfaces.ISamplingPlanLayer" />
+  <browser:page
+      for=".cert_content.ICertificateTemplates"
+      name="view"
+      class=".cert_browser.CertificateTemplatesView"
+      permission="zope2.View"
+      layer=".interfaces.ISamplingPlanLayer" />
+
+  <browser:page
+      for=".cert_content.ICertificateTemplate"
+      name="designer"
+      class=".cert_designer.CertificateDesignerView"
+      permission="zope2.View"
+      layer=".interfaces.ISamplingPlanLayer" />
+  <browser:resourceDirectory
+      name="senaite.samplingplan.static"
+      directory="static" />
+
+  <genericsetup:registerProfile
+      name="default"
+      title="SENAITE Sampling Plan"
+      directory="profiles/default"
+      description="Sampling Plans: reusable samples + tests, logged in on batch creation"
+      provides="Products.GenericSetup.interfaces.EXTENSION"
+      post_handler=".setuphandlers.post_install" />
+
+</configure>

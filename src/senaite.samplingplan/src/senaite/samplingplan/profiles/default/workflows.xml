@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<object name="portal_workflow" meta_type="Plone Workflow Tool">
+  <bindings>
+    <type type_id="SamplingPlans">
+      <bound-workflow workflow_id="senaite_one_state_workflow"/>
+    </type>
+    <type type_id="SamplingPlan">
+      <bound-workflow workflow_id="senaite_deactivable_type_workflow"/>
+    </type>
+    <type type_id="CertificateTemplates">
+      <bound-workflow workflow_id="senaite_one_state_workflow"/>
+    </type>
+    <type type_id="CertificateTemplate">
+      <bound-workflow workflow_id="senaite_deactivable_type_workflow"/>
+    </type>
+    <!-- no workflow: permissions acquired from the batch -->
+    <type type_id="BatchCertificate"/>
+  </bindings>
+</object>

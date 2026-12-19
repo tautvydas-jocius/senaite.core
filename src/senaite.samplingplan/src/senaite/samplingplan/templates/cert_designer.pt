@@ -1,0 +1,147 @@
+<html xmlns="http://www.w3.org/1999/xhtml"
+      xmlns:tal="http://xml.zope.org/namespaces/tal"
+      xmlns:metal="http://xml.zope.org/namespaces/metal"
+      xmlns:i18n="http://xml.zope.org/namespaces/i18n"
+      metal:use-macro="context/main_template/macros/master"
+      i18n:domain="senaite.samplingplan">
+
+<body>
+<metal:content-title fill-slot="content-title">
+  <h1>Designer: <span tal:replace="context/Title"/></h1>
+</metal:content-title>
+<metal:core fill-slot="content-core">
+<tal:css define="r string:${context/portal_url}/++resource++senaite.samplingplan.static/codemirror">
+  <link rel="stylesheet" tal:attributes="href string:${r}/codemirror.min.css"/>
+  <style>
+    .designer { display: flex; gap: 12px; align-items: stretch; }
+    .designer .left { flex: 1 1 50%; min-width: 0; }
+    .designer .right { flex: 1 1 50%; min-width: 0; }
+    .designer .CodeMirror { height: 62vh; border: 1px solid #ccc; font-size: 12px; }
+    .designer iframe { width: 100%; height: calc(62vh + 42px); border: 1px solid #ccc; background: #fff; }
+    .palette { max-height: 26vh; overflow: auto; border: 1px solid #ddd; padding: 4px 8px; margin-top: 8px; }
+    .palette h6 { margin: 6px 0 2px; font-size: 11px; text-transform: uppercase; color: #777; }
+    .palette button { margin: 0 4px 4px 0; padding: 1px 6px; font-size: 12px; }
+    .part-tab.active { font-weight: bold; }
+  </style>
+</tal:css>
+<form method="post" id="designer-form"
+      tal:attributes="action string:${context/absolute_url}/designer">
+  <input type="hidden" name="_authenticator"
+         tal:attributes="value context/@@authenticator/token"/>
+  <input type="hidden" name="action" value="save"/>
+
+  <div class="designer">
+    <div class="left">
+      <div class="btn-group mb-2" role="group">
+        <button type="button" class="btn btn-sm btn-outline-secondary part-tab"
+                tal:repeat="name python:['header', 'body', 'footer', 'css']"
+                tal:attributes="data-part name"
+                tal:content="python:name.capitalize()"/>
+      </div>
+      <tal:p repeat="name python:['header', 'body', 'footer', 'css']">
+        <div class="part-editor" tal:attributes="data-part name">
+          <textarea tal:attributes="name name; data-mode python:name == 'css' and 'css' or 'htmlmixed'"
+                    tal:content="python:view.part(name)"></textarea>
+        </div>
+      </tal:p>
+
+      <div class="palette">
+        <small class="text-muted">Click to insert at the cursor.</small>
+        <tal:g repeat="group view/palette">
+          <h6 tal:content="python:group[0]"/>
+          <button type="button" class="btn btn-light border insert"
+                  tal:repeat="item python:group[1]"
+                  tal:attributes="data-snippet python:item[1]; title python:item[1]"
+                  tal:content="python:item[0]"/>
+        </tal:g>
+        <h6>Single test result (inside samples loop)</h6>
+        <button type="button" class="btn btn-light border insert"
+                tal:repeat="kw view/keywords"
+                tal:attributes="data-snippet python:'${s/analyses/%s/result}' % kw[0];
+                                title python:'${s/analyses/%s/result}' % kw[0]"
+                tal:content="python:kw[1]"/>
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="form-inline mb-2">
+        <label class="mr-2">Preview on batch</label>
+        <select id="preview-batch" name="batch" class="form-control form-control-sm">
+          <option tal:repeat="b view/get_batches"
+                  tal:attributes="value b/UID"
+                  tal:content="python:'%s %s' % (b.getId(), b.title or '')"/>
+        </select>
+      </div>
+      <iframe id="preview"></iframe>
+    </div>
+  </div>
+
+  <div class="mt-3">
+    <button type="submit" class="btn btn-primary" tal:condition="view/can_edit">Save</button>
+    <a class="btn btn-secondary" tal:attributes="href string:${context/absolute_url}/edit">
+      Rules and conditions</a>
+  </div>
+</form>
+
+<tal:js define="r string:${context/portal_url}/++resource++senaite.samplingplan.static/codemirror">
+  <script tal:repeat="f python:['codemirror.min.js', 'xml.min.js', 'css.min.js', 'javascript.min.js', 'htmlmixed.min.js', 'xml-fold.min.js', 'closetag.min.js']"
+          tal:attributes="src string:${r}/${f}"></script>
+</tal:js>
+<script>
+(function () {
+  var form = document.getElementById("designer-form");
+  var editors = {}, current = "body", timer = null;
+
+  function show(part) {
+    current = part;
+    document.querySelectorAll(".part-editor").forEach(function (el) {
+      el.style.display = el.dataset.part === part ? "" : "none";
+    });
+    document.querySelectorAll(".part-tab").forEach(function (el) {
+      el.classList.toggle("active", el.dataset.part === part);
+    });
+    editors[part].refresh();
+    editors[part].focus();
+  }
+
+  function preview() {
+    var data = new FormData();
+    data.append("_authenticator", form._authenticator.value);
+    data.append("action", "preview");
+    data.append("batch", document.getElementById("preview-batch").value);
+    Object.keys(editors).forEach(function (k) { data.append(k, editors[k].getValue()); });
+    fetch(form.getAttribute("action"), {method: "POST", body: data, credentials: "same-origin"})
+      .then(function (r) { return r.text(); })
+      .then(function (html) { document.getElementById("preview").srcdoc = html; });
+  }
+
+  function schedule() { clearTimeout(timer); timer = setTimeout(preview, 600); }
+
+  document.querySelectorAll(".part-editor textarea").forEach(function (ta) {
+    var cm = CodeMirror.fromTextArea(ta, {
+      mode: ta.dataset.mode, lineNumbers: true, lineWrapping: true,
+      autoCloseTags: true});
+    cm.on("change", schedule);
+    editors[ta.name] = cm;
+  });
+  document.querySelectorAll(".part-tab").forEach(function (b) {
+    b.addEventListener("click", function () { show(b.dataset.part); });
+  });
+  document.querySelectorAll("button.insert").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var cm = editors[current];
+      cm.replaceSelection(b.dataset.snippet);
+      cm.focus();
+    });
+  });
+  document.getElementById("preview-batch").addEventListener("change", preview);
+  form.addEventListener("submit", function () {
+    Object.keys(editors).forEach(function (k) { editors[k].save(); });
+  });
+  show("body");
+  preview();
+})();
+</script>
+</metal:core>
+</body>
+</html>
